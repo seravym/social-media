@@ -13,9 +13,9 @@ type ProfilePost = {
   };
 };
 
-function ProfileContent() {
+export function ProfileContent({ initialId }: { initialId?: string }) {
   const params = useParams<{ id: string }>();
-  const userId = params?.id;
+  const userId = initialId || params?.id || "seed_user_alice";
 
   const [isEditOpen, setIsEditOpen] = useState(false);
 
@@ -39,12 +39,9 @@ function ProfileContent() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return;
+        const cleanUname = String(data.username || "username").replace(/^@+/, "");
         setDisplayName(data.name || "Nama Akun");
-        setUsername(
-          data.username?.startsWith("@")
-            ? data.username
-            : `@${data.username || "username"}`
-        );
+        setUsername(`@${cleanUname}`);
         setBio(data.bio || "");
         setFollowersCount(data._count?.followers ?? 0);
         setFollowingCount(data._count?.following ?? 0);
@@ -68,8 +65,12 @@ function ProfileContent() {
 
   const handleSave = async () => {
     const cleanName = draftName.trim() || "Nama Akun";
-    const rawHandle = draftUsername.trim() || "@username";
-    const cleanHandle = rawHandle.startsWith("@") ? rawHandle : `@${rawHandle}`;
+    const plainUsername = draftUsername
+      .replace(/^@+/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "")
+      .slice(0, 15);
+    const cleanHandle = plainUsername ? `@${plainUsername}` : "@username";
     const cleanBio = draftBio.slice(0, 35);
 
     if (!userId) return;
@@ -80,7 +81,7 @@ function ProfileContent() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         displayName: cleanName,
-        username: cleanHandle,
+        username: plainUsername,
         bio: cleanBio,
       }),
     });
@@ -91,75 +92,80 @@ function ProfileContent() {
       return;
     }
 
-    setDisplayName(cleanName);
-    setUsername(cleanHandle);
-    setBio(cleanBio);
+    const updated = await res.json().catch(() => null);
+    const savedUname = String(updated?.username || plainUsername).replace(/^@+/, "");
+
+    setDisplayName(updated?.name || cleanName);
+    setUsername(`@${savedUname}`);
+    setBio(updated?.bio ?? cleanBio);
     setIsEditOpen(false);
   };
 
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const sanitized = e.target.value
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, "")
+      .replace(/^@+/, "")
+      .replace(/[^a-z0-9_]/g, "")
       .slice(0, 15);
 
     setDraftUsername(sanitized ? `@${sanitized}` : "");
   };
+
   return (
     <div className="profile-layout">
       <main className="profile-page">
-        <section className="profile-banner" >
-            <img
-            src= "/banner.jpg"
-            alt= "banner tercinta"
+        <section className="profile-banner">
+          <img
+            src="/banner.jpg"
+            alt="banner tercinta"
             className="banner-img"
-            />
-            </section>
-        
+          />
+        </section>
 
         <section className="profile-information">
           <div className="profile-top-row">
             <div className="profile-picture">
-                <img
+              <img
                 src="/juhoon.jpg"
                 alt="Ma juhoon Profile"
                 className="avatar-img"
-                />
+              />
             </div>
 
             <div className="profile-stats">
               <div>
-                <strong>0</strong>
+                <strong>{followersCount}</strong>
                 <span>Followers</span>
               </div>
               <div>
-                <strong>0</strong>
+                <strong>{followingCount}</strong>
                 <span>Following</span>
               </div>
             </div>
 
             <div className="profile-actions">
-              <button type="button" onClick={openEditModal}
-                >Edit Profile</button>
+              <button type="button" onClick={openEditModal}>
+                Edit Profile
+              </button>
               <button type="button">Share</button>
             </div>
           </div>
 
           <div className="profile-details">
             <h2>{displayName}</h2>
-            <p className ="profile-handle">{username}</p>
+            <p className="profile-handle">{username}</p>
             {bio && <p className="profile-bio">{bio}</p>}
-            <p className="profile-joined">bergabung sejak 2026</p>
+            <p className="profile-joined">bergabung sejak {joinedYear}</p>
           </div>
-
         </section>
+
         <section className="profile-navigation">
           <div className="active">Posts</div>
           <div>Replies</div>
           <div>Likes</div>
         </section>
 
-       <section className="profile-posts">
+        <section className="profile-posts">
           <div className="post-item">
             <div className="post-header-row">
               <img
@@ -212,8 +218,6 @@ function ProfileContent() {
         </section>
       </main>
 
-      
-
       <aside className="profile-sidebar">
         <input type="text" placeholder="Search..." />
         <div>
@@ -222,89 +226,99 @@ function ProfileContent() {
         </div>
       </aside>
 
-{isEditOpen && (
-    <div className = "edit-backdrop">
-        <div className = "edit-card">
-            <div className = "edit-header">
-                <span> MAKE UR PROFILE </span>
-                <button
-                type = "button"
-                className = "edit-close-btn"
+      {isEditOpen && (
+        <div className="edit-backdrop">
+          <div className="edit-card">
+            <div className="edit-header">
+              <span> MAKE UR PROFILE </span>
+              <button
+                type="button"
+                className="edit-close-btn"
                 onClick={() => setIsEditOpen(false)}
-                > X </button>
+              >
+                {" "}
+                X{" "}
+              </button>
             </div>
-    
 
-<div className = "edit-banner-box">
-    <img
-    src = "/banner.jpg"
-    alt = "Ma Banner well"
-    className = "edit-banner-img"
-    />
-    <div className = "edit-banner-actions">
-        <button type = "button" className="edit-icon-btn">
-            🎀📸
-        </button>
-    <button type = "button" className = "edit-icon-btn">
-             ✦
-    </button>
-    </div>
-</div>
-
-    <div className = "edit-modal-profile">
-        <div className= "edit-avatar">
-            <div className = "edit-avt-circle">
-                <img src="/juhoon.jpg" alt= "ma Profil" />
+            <div className="edit-banner-box">
+              <img
+                src="/banner.jpg"
+                alt="Ma Banner well"
+                className="edit-banner-img"
+              />
+              <div className="edit-banner-actions">
+                <button type="button" className="edit-icon-btn">
+                  🎀📸
+                </button>
+                <button type="button" className="edit-icon-btn">
+                  ✦
+                </button>
+              </div>
             </div>
-            <button type = "button" className="edit-plus-avt">
-                ⊹
-            </button>
-        </div>
 
-        <div className = "edit-form-col">
-            <label className = "edit-label">Nama Akun</label>
-            <input type = "text" 
-            className="edit-input" 
-            value= {draftName}
-             onChange={(e) => setDraftName(e.target.value)}
-            />
+            <div className="edit-modal-profile">
+              <div className="edit-avatar">
+                <div className="edit-avt-circle">
+                  <img src="/juhoon.jpg" alt="ma Profil" />
+                </div>
+                <button type="button" className="edit-plus-avt">
+                  ⊹
+                </button>
+              </div>
 
+              <div className="edit-form-col">
+                <label className="edit-label">Nama Akun</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                />
 
-            <label className = "edit-label">Id Akun</label>
-             <input type = "text" 
-            className="edit-input" 
-            value= {draftUsername}
-             onChange={handleUsernameChange}
-                placeholder="@username"
-            />
-            <span className="edit-bio-counter">
-  {`${draftUsername.replace("@", "").length}/15`}
-</span>
-            <label className = "edit-label">Bio</label>
-            <textarea
-            maxLength={35}
-            placeholder = "Maksimal 35 huruf"
-            className = "edit-textarea"
-            value ={draftBio}
-            onChange={(e) => setDraftBio(e.target.value)}
-            />
-            <span className="edit-bio-counter">{draftBio.length}/35</span>
-            <button
-            type = "button"
-            className = "edit-save-btn"
-            onClick={handleSave}
-            >
-                ✿ Save ✿
-        </button>
+                <label className="edit-label">Id Akun</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={draftUsername}
+                  onChange={handleUsernameChange}
+                  placeholder="@username"
+                />
+                <span className="edit-bio-counter">
+                  {`${draftUsername.replace("@", "").length}/15`}
+                </span>
+
+                <label className="edit-label">Bio</label>
+                <textarea
+                  maxLength={35}
+                  placeholder="Maksimal 35 huruf"
+                  className="edit-textarea"
+                  value={draftBio}
+                  onChange={(e) => setDraftBio(e.target.value)}
+                />
+                <span className="edit-bio-counter">{draftBio.length}/35</span>
+
+                {saveError && (
+                  <p style={{ color: "#e11d48", fontSize: "12px", margin: "4px 0" }}>
+                    {saveError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className="edit-save-btn"
+                  onClick={handleSave}
+                >
+                  ✿ Save ✿
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
       )}
     </div>
   );
 }
-
 
 export default function ProfilePage() {
   return (

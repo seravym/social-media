@@ -64,22 +64,51 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
 
-    const cleanName = String(body.displayName || "").trim() || "Nama Akun";
-    const rawUsername = String(body.username || "")
+    if (!body) {
+      return NextResponse.json(
+        { error: "Data tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const cleanName = String(body.displayName ?? body.name ?? "").trim();
+    const cleanUsername = String(body.username ?? "")
+      .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, "")
+      .replace(/^@+/, "")
+      .replace(/[^a-z0-9_]/g, "")
       .slice(0, 15);
-    const cleanUsername = rawUsername ? `@${rawUsername}` : "@username";
-    const cleanBio = String(body.bio || "").slice(0, 35);
+    const cleanBio = String(body.bio ?? "").trim().slice(0, 160);
+
+    if (!cleanName) {
+      return NextResponse.json(
+        { error: "Nama wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    if (cleanName.length > 50) {
+      return NextResponse.json(
+        { error: "Nama maksimal 50 karakter." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[a-z0-9_]{3,15}$/.test(cleanUsername)) {
+      return NextResponse.json(
+        { error: "Username 3-15 karakter: huruf kecil, angka, atau underscore." },
+        { status: 400 }
+      );
+    }
 
     const updated = await prisma.user.update({
       where: { id },
       data: {
         name: cleanName,
         username: cleanUsername,
-        bio: cleanBio,
+        bio: cleanBio || null,
       },
       select: {
         id: true,
