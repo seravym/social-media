@@ -133,6 +133,64 @@ const dummyAuthors = [
         throw new Error(`User @${username} was not found.`);
     }
 
+    const mutedWords = ["spoiler", "drama", "spam"];
+    for (const word of mutedWords) {
+        const existingWord = await prisma.mutedWord.findFirst({
+            where: {
+                userId: user.id,
+                word,
+            },
+        });
+        if (!existingWord) {
+            await prisma.mutedWord.create({
+                data: {
+                    userId: user.id,
+                    word,
+                },
+            });
+        }
+    }
+
+    const mutedAccounts = [
+        "dummy_alya",
+        "dummy_kevin",
+    ];
+    for (const mutedUsername of mutedAccounts) {
+        await prisma.mutedAccount.upsert({
+            where: {
+                userId_username: {
+                    userId: user.id,
+                    username: mutedUsername,
+                },
+            },
+            update: {},
+            create: {
+                userId: user.id,
+                username: mutedUsername,
+            },
+        });
+    }
+    const blockedAccounts = [
+        "dummy_michelle",
+        "dummy_daniel",
+    ];
+    for (const blockedUsername of blockedAccounts) {
+        await prisma.blockedAccount.upsert({
+            where: {
+                userId_username: {
+                    userId: user.id,
+                    username: blockedUsername,
+                },
+            },
+            update: {},
+            create: {
+                userId: user.id,
+                username: blockedUsername,
+            },
+        });
+    }
+    console.log("Dummy mute and block data added successfully!");
+
     const authors = await Promise.all(
         dummyAuthors.map((author) =>
             prisma.user.upsert({
