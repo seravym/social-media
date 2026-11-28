@@ -63,7 +63,35 @@ const categories = [
         "Making Meaningful Memories on a Trip",
         ],
     },
-    ];
+];
+
+const dummyAuthors = [
+    {
+        name: "Alya Putri",
+        username: "dummy_alya",
+        email: "dummy.alya@seed.local",
+    },
+    {
+        name: "Kevin Wijaya",
+        username: "dummy_kevin",
+        email: "dummy.kevin@seed.local",
+    },
+    {
+        name: "Michelle Tan",
+        username: "dummy_michelle",
+        email: "dummy.michelle@seed.local",
+    },
+    {
+        name: "Daniel Pratama",
+        username: "dummy_daniel",
+        email: "dummy.daniel@seed.local",
+    },
+    {
+        name: "Natasha Lim",
+        username: "dummy_natasha",
+        email: "dummy.natasha@seed.local",
+    },
+];
 
     async function main() {
     if (!username) {
@@ -80,29 +108,58 @@ const categories = [
         throw new Error(`User @${username} was not found.`);
     }
 
-    const seededArticles: { id: string; category: string }[] = [];
+    const authors = await Promise.all(
+        dummyAuthors.map((author) =>
+            prisma.user.upsert({
+                where: {
+                    username: author.username,
+                },
+                update: {
+                    name: author.name,
+                },
+                create: {
+                    name: author.name,
+                    username: author.username,
+                    email: author.email,
+                },
+            })
+        )
+    );
 
-    for (const category of categories) {
-        for (const title of category.titles) {
+    const seededArticles: { id: string; category: string }[] = [];
+    for (const [categoryIndex, category] of categories.entries()) {
+        for (const [titleIndex, title] of category.titles.entries()) {
+        const author =
+            authors[
+                (categoryIndex * category.titles.length + titleIndex) %
+                    authors.length
+            ];
         let article = await prisma.article.findFirst({
             where: {
-            authorId: user.id,
-            title,
+                title,
+                category: category.name,
             },
         });
-
+        if (article && article.authorId !== author.id) {
+            article = await prisma.article.update({
+                where: {
+                    id: article.id,
+                },
+                data: {
+                    authorId: author.id,
+                },
+            });
+        }
         if (!article) {
             article = await prisma.article.create({
             data: {
-                authorId: user.id,
+                authorId: author.id,
                 title,
                 category: category.name,
                 content: `${title}.
 
     This article explores ${title.toLowerCase()} and why it matters in our daily lives. Through simple examples and practical ideas, we can understand the topic more clearly and discover how it connects to our experiences.
-
     Learning something new does not always require complicated steps. Starting with the basics, observing what happens around us, and staying curious can help us develop a better understanding of this subject.
-
     There are many ways to apply these ideas in everyday life. The most important thing is to keep exploring, learn from different perspectives, and find what works best for us.`,
                 coverImageUrl: `${category.image}?auto=format&fit=crop&w=1200&q=80`,
                 status: "published",
@@ -122,9 +179,7 @@ const categories = [
         const article = seededArticles.find(
         (item) => item.category === category.name
         );
-
         if (!article) continue;
-
         const existingBookmark = await prisma.articleBookmark.findUnique({
         where: {
             articleId_userId: {
@@ -133,7 +188,6 @@ const categories = [
             },
         },
         });
-
         if (!existingBookmark) {
         await prisma.articleBookmark.create({
             data: {
