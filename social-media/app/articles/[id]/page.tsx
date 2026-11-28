@@ -231,13 +231,22 @@ function ArticleDetail() {
                 {article.saved ? "Tersimpan" : "Simpan"}
                 </button>
                 {article.isOwner && (
-                <button
-                    onClick={handleDelete}
-                    disabled={deleting}
-                    className="ml-auto text-red-600 hover:underline disabled:opacity-60"
-                >
-                    {deleting ? "Menghapus..." : "Hapus"}
-                </button>
+                    <>
+                        <Link
+                            href={`/articles/${article.id}/edit`}
+                            className="ml-auto text-[#b85c7a] hover:underline"
+                        >
+                            Edit
+                        </Link>
+
+                        <button
+                            onClick={handleDelete}
+                            disabled={deleting}
+                            className="text-red-600 hover:underline disabled:opacity-60"
+                        >
+                            {deleting ? "Menghapus..." : "Hapus"}
+                        </button>
+                    </>
                 )}
             </div>
 
