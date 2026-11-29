@@ -27,7 +27,6 @@ function ManageMembersContent() {
   const router = useRouter();
 
   const listId = params.id;
-  const TEST_USER_ID = process.env.NEXT_PUBLIC_TEST_USER_ID;
 
   const [list, setList] = useState<List | null>(null);
   const [members, setMembers] = useState<User[]>([]);
@@ -42,19 +41,11 @@ function ManageMembersContent() {
 
   const fetchData = useCallback(async () => {
     try {
-      if (!TEST_USER_ID) {
-        throw new Error("Test User ID belum tersedia.");
-      }
-
       const [listResponse, membersResponse, suggestedResponse] =
         await Promise.all([
           fetch(`/api/lists/${listId}`),
           fetch(`/api/lists/${listId}/members`),
-          fetch(
-            `/api/lists/${listId}/suggested?ownerId=${encodeURIComponent(
-              TEST_USER_ID
-            )}`
-          ),
+          fetch(`/api/lists/${listId}/suggested`),
         ]);
 
       const [listResult, membersResult, suggestedResult] =
@@ -96,7 +87,7 @@ function ManageMembersContent() {
     } finally {
       setLoading(false);
     }
-  }, [listId, TEST_USER_ID]);
+  }, [listId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -104,8 +95,6 @@ function ManageMembersContent() {
   }, [fetchData]);
 
   async function handleAddMember(userId: string) {
-    if (!TEST_USER_ID) return;
-
     setActionUserId(userId);
     setError("");
 
@@ -117,7 +106,6 @@ function ManageMembersContent() {
         },
         body: JSON.stringify({
           userId,
-          ownerId: TEST_USER_ID,
         }),
       });
 
@@ -139,8 +127,6 @@ function ManageMembersContent() {
   }
 
   async function handleRemoveMember(userId: string) {
-    if (!TEST_USER_ID) return;
-
     const confirmed = window.confirm(
       "Are you sure you want to remove this member?"
     );
@@ -153,7 +139,6 @@ function ManageMembersContent() {
     try {
       const query = new URLSearchParams({
         userId,
-        ownerId: TEST_USER_ID,
       });
 
       const response = await fetch(
@@ -304,7 +289,10 @@ function ManageMembersContent() {
                   <div className="member-card" key={user.id}>
                     <div className="member-avatar">
                       {user.avatarUrl ? (
-                        <img src={user.avatarUrl} alt={user.name || user.username} />
+                        <img
+                          src={user.avatarUrl}
+                          alt={user.name || user.username}
+                        />
                       ) : (
                         <span>
                           {(user.name || user.username)
@@ -349,7 +337,10 @@ function ManageMembersContent() {
                   <div className="member-card" key={user.id}>
                     <div className="member-avatar">
                       {user.avatarUrl ? (
-                        <img src={user.avatarUrl} alt={user.name || user.username} />
+                        <img
+                          src={user.avatarUrl}
+                          alt={user.name || user.username}
+                        />
                       ) : (
                         <span>
                           {(user.name || user.username)

@@ -1,11 +1,12 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSessionUserId } from "@/lib/session";
 
 // GET: Menampilkan List publik untuk Discover
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const userId = request.nextUrl.searchParams.get("userId");
+    const userId = await getSessionUserId();
 
     const lists = await prisma.list.findMany({
       where: {
