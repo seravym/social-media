@@ -13,6 +13,89 @@ type ProfilePost = {
   };
 };
 
+function PostActionBar({
+  postKey,
+  commentsCount,
+  likesCount,
+  viewsText,
+  saved,
+  onToggleSave,
+}: {
+  postKey: string;
+  commentsCount: number | string;
+  likesCount: number | string;
+  viewsText: number | string;
+  saved: boolean;
+  onToggleSave: (key: string) => void;
+}) {
+  return (
+    <div className="post-actions">
+      <button type="button" className="post-action-btn" aria-label="Komentar">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+        <span>{commentsCount}</span>
+      </button>
+
+      <button type="button" className="post-action-btn" aria-label="Suka">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+        <span>{likesCount}</span>
+      </button>
+
+      <button type="button" className="post-action-btn" aria-label="Tayangan">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <path d="M6 20v-6" />
+          <path d="M12 20V10" />
+          <path d="M18 20V4" />
+        </svg>
+        <span>{viewsText}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onToggleSave(postKey)}
+        className={`post-action-btn ${saved ? "is-saved" : ""}`}
+        aria-label="Simpan"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill={saved ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+        {saved && <span className="saved-label">Saved</span>}
+      </button>
+    </div>
+  );
+}
+
 export function ProfileContent({ initialId }: { initialId?: string }) {
   const params = useParams<{ id: string }>();
   const userId = initialId || params?.id || "seed_user_alice";
@@ -26,6 +109,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [followingCount, setFollowingCount] = useState(0);
   const [joinedYear, setJoinedYear] = useState("2026");
   const [posts, setPosts] = useState<ProfilePost[]>([]);
+  const [savedPostIds, setSavedPostIds] = useState<Record<string, boolean>>({});
 
   const [draftName, setDraftName] = useState(displayName);
   const [draftUsername, setDraftUsername] = useState(username);
@@ -54,6 +138,13 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       })
       .catch(() => undefined);
   }, [userId]);
+
+  const toggleSavePost = (postKey: string) => {
+    setSavedPostIds((prev) => ({
+      ...prev,
+      [postKey]: !prev[postKey],
+    }));
+  };
 
   const openEditModal = () => {
     setDraftName(displayName);
@@ -165,57 +256,95 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
           <div>Likes</div>
         </section>
 
-        <section className="profile-posts">
-          <div className="post-item">
-            <div className="post-header-row">
-              <img
-                src="/juhoon.jpg"
-                alt="Foto Profil"
-                className="post-avatar"
-              />
-              <div className="post-author-meta">
-                <strong className="post-display-name">{displayName}</strong>
-                <span className="post-username">{username}</span>
-              </div>
-            </div>
+        {posts.length > 0 ? (
+          posts.map((post) => (
+            <section className="profile-posts" key={post.id}>
+              <div className="post-item">
+                <div className="post-header-row">
+                  <img
+                    src="/juhoon.jpg"
+                    alt="Foto Profil"
+                    className="post-avatar"
+                  />
+                  <div className="post-author-meta">
+                    <strong className="post-display-name">{displayName}</strong>
+                    <span className="post-username">{username}</span>
+                  </div>
+                </div>
 
-            <div className="post-body">
-              <p>kenapa aku begadang terus??</p>
-              <div className="post-actions">
-                <span>💬 890</span>
-                <span>♡ 15</span>
-                <span>📊 1M</span>
-                <span>🔖</span>
+                <div className="post-body">
+                  <p>{post.content}</p>
+                  <PostActionBar
+                    postKey={post.id}
+                    commentsCount={post._count?.comments ?? 0}
+                    likesCount={post._count?.likes ?? 0}
+                    viewsText={post.views ?? 0}
+                    saved={Boolean(savedPostIds[post.id])}
+                    onToggleSave={toggleSavePost}
+                  />
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          ))
+        ) : (
+          <>
+            <section className="profile-posts">
+              <div className="post-item">
+                <div className="post-header-row">
+                  <img
+                    src="/juhoon.jpg"
+                    alt="Foto Profil"
+                    className="post-avatar"
+                  />
+                  <div className="post-author-meta">
+                    <strong className="post-display-name">{displayName}</strong>
+                    <span className="post-username">{username}</span>
+                  </div>
+                </div>
 
-        <section className="profile-posts">
-          <div className="post-item">
-            <div className="post-header-row">
-              <img
-                src="/juhoon.jpg"
-                alt="Foto Profil"
-                className="post-avatar"
-              />
-              <div className="post-author-meta">
-                <strong className="post-display-name">{displayName}</strong>
-                <span className="post-username">{username}</span>
+                <div className="post-body">
+                  <p>kenapa aku begadang terus??</p>
+                  <PostActionBar
+                    postKey="post-1"
+                    commentsCount={890}
+                    likesCount={15}
+                    viewsText="1M"
+                    saved={Boolean(savedPostIds["post-1"])}
+                    onToggleSave={toggleSavePost}
+                  />
+                </div>
               </div>
-            </div>
+            </section>
 
-            <div className="post-body">
-              <p>Bismillah Front-End A</p>
-              <div className="post-actions">
-                <span>💬 8</span>
-                <span>♡ 15</span>
-                <span>📊 1M</span>
-                <span>🔖</span>
+            <section className="profile-posts">
+              <div className="post-item">
+                <div className="post-header-row">
+                  <img
+                    src="/juhoon.jpg"
+                    alt="Foto Profil"
+                    className="post-avatar"
+                  />
+                  <div className="post-author-meta">
+                    <strong className="post-display-name">{displayName}</strong>
+                    <span className="post-username">{username}</span>
+                  </div>
+                </div>
+
+                <div className="post-body">
+                  <p>Bismillah Front-End A</p>
+                  <PostActionBar
+                    postKey="post-2"
+                    commentsCount={8}
+                    likesCount={15}
+                    viewsText="1M"
+                    saved={Boolean(savedPostIds["post-2"])}
+                    onToggleSave={toggleSavePost}
+                  />
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          </>
+        )}
       </main>
 
       <aside className="profile-sidebar">
