@@ -557,3 +557,10 @@
   object-fit: contain;
   pointer-events: none;
 }
+.post-header-row > div:first-child {
+  border: 2px solid #7c3849;
+}
+
+.post-avatar {
+  border: 2px solid #7c3849;
+}
