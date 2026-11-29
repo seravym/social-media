@@ -5,14 +5,10 @@ import Link from "next/link";
 import {
   Bell,
   ChevronRight,
-  Compass,
-  Home,
   MessageSquare,
   Palette,
-  Settings,
   Shield,
   User,
-  Users,
   VolumeX,
 } from "lucide-react";
 import LogoutButton from "@/components/logoutbutton";
@@ -117,64 +113,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="bg-dot-canvas min-h-dvh text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-white/75 bg-white/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
-          <Link
-            href="/home"
-            className="text-sm font-bold tracking-tight text-slate-900"
-          >
-            Social
-          </Link>
-
-          <nav className="flex items-center gap-1 overflow-x-auto text-xs font-medium">
-            <Link
-              href="/home"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              <Home className="h-3.5 w-3.5" />
-              Beranda
-            </Link>
-            <Link
-              href="/explore"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              Jelajahi
-            </Link>
-            <Link
-              href="/conversations"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              Pesan
-            </Link>
-            <Link
-              href="/notifications"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              <Bell className="h-3.5 w-3.5" />
-              Notifikasi
-            </Link>
-            <Link
-              href="/communities"
-              className="hidden shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-900 sm:flex"
-            >
-              <Users className="h-3.5 w-3.5" />
-              Komunitas
-            </Link>
-          </nav>
-
-          <Link
-            href="/settings"
-            aria-label="Pengaturan"
-            className="rounded-lg bg-[#faf0f3] p-1.5 text-[#b85c7a] transition"
-          >
-            <Settings className="h-4 w-4" />
-          </Link>
-        </div>
-      </header>
-
+    <div className="bg-dot-canvas min-h-[calc(100dvh-4rem)] text-slate-900">
       <main className="mx-auto max-w-2xl px-3 py-5 sm:px-4">
         <div className="glass-panel overflow-hidden rounded-2xl">
           <div className="border-b border-white/75 px-5 py-4">

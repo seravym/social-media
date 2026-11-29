@@ -2,11 +2,36 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { Settings, X } from "lucide-react";
 import type { ConversationDto, UserCard } from "@/lib/types";
 import { ChatListSkeleton } from "@/components/conversations/ChatSkeletons";
 import { VibeNotesBar } from "@/components/conversations/VibeNotesBar";
 
 type FilterTab = "all" | "unread" | "pinned";
+type WhoCanMessage = "everyone" | "following" | "none";
+
+const MESSAGE_OPTIONS: {
+  value: WhoCanMessage;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    value: "everyone",
+    label: "Semua orang",
+    desc: "Siapa saja dapat mengirim pesan langsung kepadamu",
+  },
+  {
+    value: "following",
+    label: "Yang diikuti",
+    desc: "Hanya akun yang kamu ikuti yang bisa memulai obrolan",
+  },
+  {
+    value: "none",
+    label: "Tidak ada",
+    desc: "Tidak ada yang bisa mengirim permintaan pesan baru",
+  },
+];
 
 interface ChatSidebarProps {
   conversations: ConversationDto[];
@@ -43,6 +68,15 @@ export function ChatSidebar({
   const [selectedMembers, setSelectedMembers] = useState<UserCard[]>([]);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupError, setGroupError] = useState<string | null>(null);
+
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [whoCanMessage, setWhoCanMessage] = useState<WhoCanMessage>("everyone");
+  const [loadingPrivacy, setLoadingPrivacy] = useState(false);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [privacyStatus, setPrivacyStatus] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const query = search.trim();
@@ -97,6 +131,58 @@ export function ChatSidebar({
       clearTimeout(timer);
     };
   }, [groupModalOpen, groupSearch]);
+
+  useEffect(() => {
+    if (!privacyModalOpen) return;
+    const controller = new AbortController();
+
+    fetch("/api/settings", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          data?.whoCanMessage === "everyone" ||
+          data?.whoCanMessage === "following" ||
+          data?.whoCanMessage === "none"
+        ) {
+          setWhoCanMessage(data.whoCanMessage);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingPrivacy(false);
+      });
+
+    return () => controller.abort();
+  }, [privacyModalOpen]);
+
+  const handleMessagePolicyChange = async (next: WhoCanMessage) => {
+    if (savingPrivacy || next === whoCanMessage) return;
+    const previous = whoCanMessage;
+    setWhoCanMessage(next);
+    setSavingPrivacy(true);
+    setPrivacyStatus(null);
+
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ whoCanMessage: next }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "Gagal menyimpan pengaturan.");
+      }
+      setPrivacyStatus({ type: "success", text: "Tersimpan" });
+    } catch (e) {
+      setWhoCanMessage(previous);
+      setPrivacyStatus({
+        type: "error",
+        text: e instanceof Error ? e.message : "Gagal menyimpan pengaturan.",
+      });
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   const totalUnread = conversations.reduce(
     (sum, chat) => sum + (chat.unreadCount || 0),
@@ -167,30 +253,45 @@ export function ChatSidebar({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setGroupError(null);
-            setGroupModalOpen(true);
-          }}
-          className="glass-chip inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#9e4865] transition hover:bg-white/90 hover:text-[#7f364e] active:scale-[0.98]"
-        >
-          <svg
-            className="h-3.5 w-3.5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setPrivacyStatus(null);
+              setLoadingPrivacy(true);
+              setPrivacyModalOpen(true);
+            }}
+            aria-label="Privasi pesan"
+            title="Privasi pesan langsung"
+            className="glass-chip flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition hover:bg-white/90 hover:text-[#9e4865] active:scale-[0.98]"
           >
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <line x1="19" y1="8" x2="19" y2="14" />
-            <line x1="22" y1="11" x2="16" y2="11" />
-          </svg>
-          <span>Grup</span>
-        </button>
+            <Settings className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGroupError(null);
+              setGroupModalOpen(true);
+            }}
+            className="glass-chip inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#9e4865] transition hover:bg-white/90 hover:text-[#7f364e] active:scale-[0.98]"
+          >
+            <svg
+              className="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <line x1="19" y1="8" x2="19" y2="14" />
+              <line x1="22" y1="11" x2="16" y2="11" />
+            </svg>
+            <span>Grup</span>
+          </button>
+        </div>
       </div>
 
       <VibeNotesBar conversations={conversations} onReplyNote={onReplyNote} />
@@ -465,6 +566,115 @@ export function ChatSidebar({
         )}
       </div>
 
+      {/* Modal Privasi Pesan Langsung */}
+      {privacyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
+          onClick={() => !savingPrivacy && setPrivacyModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm overflow-hidden rounded-3xl border border-white/90 bg-white/85 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] backdrop-blur-2xl backdrop-saturate-150"
+          >
+            <div className="flex items-center justify-between border-b border-white/70 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Privasi Pesan Langsung
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Siapa yang boleh mengirim pesan kepadamu
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(false)}
+                disabled={savingPrivacy}
+                aria-label="Tutup"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/80 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 p-5">
+              {loadingPrivacy ? (
+                <div className="space-y-2">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-14 animate-pulse rounded-2xl bg-slate-200/60"
+                    />
+                  ))}
+                </div>
+              ) : (
+                MESSAGE_OPTIONS.map((opt) => {
+                  const active = whoCanMessage === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={savingPrivacy}
+                      onClick={() => void handleMessagePolicyChange(opt.value)}
+                      className={`flex w-full items-start justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition disabled:opacity-60 ${
+                        active
+                          ? "border-[#b85c7a] bg-[#faf0f3]/90"
+                          : "border-white/90 bg-white/70 hover:bg-white"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-semibold ${
+                            active ? "text-[#9e4865]" : "text-slate-800"
+                          }`}
+                        >
+                          {opt.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {opt.desc}
+                        </p>
+                      </div>
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                          active
+                            ? "border-[#b85c7a] bg-[#b85c7a]"
+                            : "border-slate-300 bg-white"
+                        }`}
+                      >
+                        {active && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+
+              <div className="flex items-center justify-between pt-2">
+                <Link
+                  href="/settings"
+                  onClick={() => setPrivacyModalOpen(false)}
+                  className="text-xs font-medium text-[#b85c7a] transition hover:text-[#9e4865]"
+                >
+                  Buka pengaturan lainnya →
+                </Link>
+                {privacyStatus && (
+                  <span
+                    className={`text-[11px] font-medium ${
+                      privacyStatus.type === "success"
+                        ? "text-emerald-600"
+                        : "text-rose-600"
+                    }`}
+                  >
+                    {privacyStatus.text}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Buat Grup */}
       {groupModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
