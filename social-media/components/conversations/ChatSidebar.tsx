@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Settings, X } from "lucide-react";
+import { Search, Settings, X } from "lucide-react";
 import type { ConversationDto, UserCard } from "@/lib/types";
 import { ChatListSkeleton } from "@/components/conversations/ChatSkeletons";
 import { VibeNotesBar } from "@/components/conversations/VibeNotesBar";
@@ -32,6 +32,41 @@ const MESSAGE_OPTIONS: {
     desc: "Tidak ada yang bisa mengirim permintaan pesan baru",
   },
 ];
+
+function formatChatTime(iso?: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const startOfDate = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  ).getTime();
+  const diffDays = Math.round((startOfToday - startOfDate) / 86_400_000);
+
+  if (diffDays === 0) {
+    return date.toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+  if (diffDays === 1) return "Kemarin";
+
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() !== now.getFullYear()
+      ? { year: "2-digit" as const }
+      : {}),
+  });
+}
 
 interface ChatSidebarProps {
   conversations: ConversationDto[];
@@ -242,9 +277,9 @@ export function ChatSidebar({
     <aside
       className={`${
         selectedId ? "hidden md:flex" : "flex"
-      } glass-panel w-full flex-col overflow-hidden rounded-2xl md:w-80 lg:w-96`}
+      } glass-panel w-full flex-col overflow-hidden rounded-2xl max-md:rounded-none max-md:border-0 max-md:shadow-none md:w-80 lg:w-96`}
     >
-      <div className="flex items-center justify-between border-b border-white/70 px-4 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-200/70 px-4 py-3.5">
         <div className="flex items-center gap-2">
           <h1 className="text-base font-bold text-slate-900">Pesan</h1>
           {totalUnread > 0 && (
@@ -296,8 +331,9 @@ export function ChatSidebar({
 
       <VibeNotesBar conversations={conversations} onReplyNote={onReplyNote} />
 
-      <div className="border-b border-white/70 px-3 pt-3">
+      <div className="border-b border-slate-200/70 px-3.5 pt-3">
         <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
@@ -309,7 +345,7 @@ export function ChatSidebar({
               }
             }}
             placeholder="Cari user untuk mulai chat..."
-            className="w-full rounded-xl border border-white/85 bg-white/60 px-3.5 py-2 text-xs text-slate-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] outline-none transition focus:border-[#b85c7a]/60 focus:bg-white/90"
+            className="w-full rounded-xl border border-slate-200/80 bg-slate-100/75 py-2 pr-8 pl-9 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-[#b85c7a]/60 focus:bg-white"
           />
           {search && (
             <button
@@ -318,6 +354,7 @@ export function ChatSidebar({
                 setSearch("");
                 setFoundUsers([]);
               }}
+              aria-label="Hapus pencarian"
               className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
             >
               ✕
@@ -326,7 +363,7 @@ export function ChatSidebar({
         </div>
 
         {search.trim().length > 0 ? (
-          <div className="my-2.5 max-h-48 overflow-y-auto rounded-xl border border-white/85 bg-white/90 p-1.5 shadow-sm backdrop-blur-md">
+          <div className="my-2.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200/80 bg-white/95 p-1.5 shadow-sm backdrop-blur-md">
             {searching ? (
               <p className="px-3 py-2 text-xs text-slate-400">
                 Mencari user...
@@ -350,10 +387,10 @@ export function ChatSidebar({
                       width={32}
                       height={32}
                       unoptimized
-                      className="h-8 w-8 rounded-full object-cover"
+                      className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-200/70"
                     />
                   ) : (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#faf0f3] text-xs font-semibold text-[#b85c7a]">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#faf0f3] text-xs font-semibold text-[#b85c7a] ring-1 ring-[#b85c7a]/20">
                       {user.displayName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -373,7 +410,7 @@ export function ChatSidebar({
             )}
           </div>
         ) : (
-          <div className="mt-2 flex gap-4 px-1">
+          <div className="mt-2.5 flex gap-5 px-1">
             {(
               [
                 { key: "all", label: "Semua" },
@@ -402,10 +439,10 @@ export function ChatSidebar({
         <button
           type="button"
           onClick={() => onSelectChat("self-notes")}
-          className={`mb-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+          className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
             selectedId === "self-notes"
-              ? "bg-white/80 shadow-xs"
-              : "hover:bg-white/50"
+              ? "bg-white/85 shadow-xs"
+              : "hover:bg-white/60"
           }`}
         >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#faf0f3] text-[#b85c7a] ring-1 ring-[#b85c7a]/20">
@@ -421,10 +458,15 @@ export function ChatSidebar({
             </svg>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">
-              Catatan Pribadi
-            </p>
-            <p className="truncate text-xs text-slate-500">Draf Anda</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-sm font-semibold text-slate-900">
+                Catatan Pribadi
+              </p>
+              <span className="shrink-0 text-[11px] font-medium text-slate-400">
+                Pribadi
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-xs text-slate-500">Draf Anda</p>
           </div>
         </button>
 
@@ -455,7 +497,7 @@ export function ChatSidebar({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5">
             {filteredConversations.map((chat) => {
               const isGroup = chat.type === "group";
               const name = isGroup
@@ -463,6 +505,9 @@ export function ChatSidebar({
                 : chat.nickname || chat.other?.displayName || "User";
               const isActive = chat.id === selectedId;
               const isPinned = pinnedIds.includes(chat.id);
+              const lastTime = formatChatTime(chat.lastMessage?.createdAt);
+              const hasUnread = chat.unreadCount > 0;
+
               return (
                 <div
                   key={chat.id}
@@ -476,8 +521,8 @@ export function ChatSidebar({
                   }}
                   className={`group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition ${
                     isActive
-                      ? "bg-white/80 shadow-xs"
-                      : "hover:bg-white/50"
+                      ? "bg-white/85 shadow-xs"
+                      : "hover:bg-white/60"
                   }`}
                 >
                   {!isGroup && chat.other?.avatarUrl ? (
@@ -487,77 +532,100 @@ export function ChatSidebar({
                       width={40}
                       height={40}
                       unoptimized
-                      className="h-10 w-10 shrink-0 rounded-full object-cover"
+                      className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-slate-200/70"
                     />
                   ) : (
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#faf0f3] text-sm font-semibold text-[#b85c7a]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#faf0f3] text-sm font-semibold text-[#b85c7a] ring-1 ring-[#b85c7a]/20">
                       {name.charAt(0).toUpperCase()}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {name}
-                      </p>
-                      {isGroup && (
-                        <span className="text-[11px] font-medium text-slate-400">
-                          · Grup
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {name}
+                        </p>
+                        {isGroup && (
+                          <span className="shrink-0 text-[11px] font-medium text-slate-400">
+                            · Grup
+                          </span>
+                        )}
+                        {isPinned && (
+                          <svg
+                            className="h-3 w-3 shrink-0 text-[#b85c7a]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <line x1="12" y1="17" x2="12" y2="22" />
+                            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+                          </svg>
+                        )}
+                      </div>
+
+                      {lastTime && (
+                        <span
+                          className={`shrink-0 text-[11px] ${
+                            hasUnread
+                              ? "font-semibold text-[#b85c7a]"
+                              : "font-normal text-slate-400"
+                          }`}
+                        >
+                          {lastTime}
                         </span>
                       )}
-                      {isPinned && (
-                        <svg
-                          className="h-3 w-3 shrink-0 text-[#b85c7a]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <line x1="12" y1="17" x2="12" y2="22" />
-                          <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
-                        </svg>
-                      )}
                     </div>
-                    <p className="truncate text-xs text-slate-500">
-                      {chat.lastMessage?.deletedAt
-                        ? "Pesan telah dihapus"
-                        : chat.lastMessage?.body ||
-                          (chat.lastMessage?.imageUrl
-                            ? "Mengirim gambar"
-                            : "Mulai obrolan")}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onTogglePin(chat.id);
-                      }}
-                      title={isPinned ? "Lepas sematan" : "Sematkan obrolan"}
-                      className={`rounded-md p-1 transition group-hover:opacity-100 hover:bg-white/80 ${
-                        isPinned
-                          ? "text-[#b85c7a] opacity-100"
-                          : "text-slate-400 opacity-0 hover:text-slate-700"
-                      }`}
-                    >
-                      <svg
-                        className="h-3.5 w-3.5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p
+                        className={`truncate text-xs ${
+                          hasUnread
+                            ? "font-medium text-slate-700"
+                            : "text-slate-500"
+                        }`}
                       >
-                        <line x1="12" y1="17" x2="12" y2="22" />
-                        <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
-                      </svg>
-                    </button>
-                    {chat.unreadCount > 0 && (
-                      <span className="rounded-full bg-[#b85c7a] px-2 py-0.5 text-[11px] font-semibold text-white">
-                        {chat.unreadCount}
-                      </span>
-                    )}
+                        {chat.lastMessage?.deletedAt
+                          ? "Pesan telah dihapus"
+                          : chat.lastMessage?.body ||
+                            (chat.lastMessage?.imageUrl
+                              ? "Mengirim gambar"
+                              : "Mulai obrolan")}
+                      </p>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTogglePin(chat.id);
+                          }}
+                          title={isPinned ? "Lepas sematan" : "Sematkan obrolan"}
+                          className={`rounded-md p-1 transition group-hover:opacity-100 hover:bg-white/80 ${
+                            isPinned
+                              ? "text-[#b85c7a] opacity-100"
+                              : "text-slate-400 opacity-0 hover:text-slate-700"
+                          }`}
+                        >
+                          <svg
+                            className="h-3.5 w-3.5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <line x1="12" y1="17" x2="12" y2="22" />
+                            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+                          </svg>
+                        </button>
+                        {hasUnread && (
+                          <span className="rounded-full bg-[#b85c7a] px-2 py-0.5 text-[11px] font-semibold text-white">
+                            {chat.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
