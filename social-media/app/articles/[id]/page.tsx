@@ -238,7 +238,6 @@ function ArticleDetail() {
                         >
                             Edit
                         </Link>
-
                         <button
                             onClick={handleDelete}
                             disabled={deleting}
