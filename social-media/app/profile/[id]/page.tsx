@@ -1,7 +1,7 @@
 "use client";
 import "./profile.css";
-import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 type ProfilePost = {
   id: string;
@@ -105,6 +105,8 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [displayName, setDisplayName] = useState("Nama Akun");
   const [username, setUsername] = useState("@username");
   const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("/juhoon.jpg");
+  const [bannerUrl, setBannerUrl] = useState("/banner.jpg");
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [joinedYear, setJoinedYear] = useState("2026");
@@ -114,7 +116,12 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [draftName, setDraftName] = useState(displayName);
   const [draftUsername, setDraftUsername] = useState(username);
   const [draftBio, setDraftBio] = useState(bio);
+  const [draftAvatar, setDraftAvatar] = useState("/juhoon.jpg");
+  const [draftBanner, setDraftBanner] = useState("/banner.jpg");
   const [saveError, setSaveError] = useState("");
+
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const bannerInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -127,6 +134,9 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
         setDisplayName(data.name || "Nama Akun");
         setUsername(`@${cleanUname}`);
         setBio(data.bio || "");
+        if (data.avatarUrl) {
+          setAvatarUrl(data.avatarUrl);
+        }
         setFollowersCount(data._count?.followers ?? 0);
         setFollowingCount(data._count?.following ?? 0);
         if (data.createdAt) {
@@ -146,10 +156,29 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     }));
   };
 
+  const handlePickImage = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onLoaded: (dataUrl: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
   const openEditModal = () => {
     setDraftName(displayName);
     setDraftUsername(username);
     setDraftBio(bio);
+    setDraftAvatar(avatarUrl);
+    setDraftBanner(bannerUrl);
     setSaveError("");
     setIsEditOpen(true);
   };
@@ -161,7 +190,6 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, "")
       .slice(0, 15);
-    const cleanHandle = plainUsername ? `@${plainUsername}` : "@username";
     const cleanBio = draftBio.slice(0, 35);
 
     if (!userId) return;
@@ -189,6 +217,8 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     setDisplayName(updated?.name || cleanName);
     setUsername(`@${savedUname}`);
     setBio(updated?.bio ?? cleanBio);
+    setAvatarUrl(draftAvatar);
+    setBannerUrl(draftBanner);
     setIsEditOpen(false);
   };
 
@@ -207,7 +237,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       <main className="profile-page">
         <section className="profile-banner">
           <img
-            src="/banner.jpg"
+            src={bannerUrl}
             alt="banner tercinta"
             className="banner-img"
           />
@@ -217,7 +247,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
           <div className="profile-top-row">
             <div className="profile-picture">
               <img
-                src="/juhoon.jpg"
+                src={avatarUrl}
                 alt="Ma juhoon Profile"
                 className="avatar-img"
               />
@@ -262,7 +292,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               <div className="post-item">
                 <div className="post-header-row">
                   <img
-                    src="/juhoon.jpg"
+                    src={avatarUrl}
                     alt="Foto Profil"
                     className="post-avatar"
                   />
@@ -292,7 +322,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               <div className="post-item">
                 <div className="post-header-row">
                   <img
-                    src="/juhoon.jpg"
+                    src={avatarUrl}
                     alt="Foto Profil"
                     className="post-avatar"
                   />
@@ -320,7 +350,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               <div className="post-item">
                 <div className="post-header-row">
                   <img
-                    src="/juhoon.jpg"
+                    src={avatarUrl}
                     alt="Foto Profil"
                     className="post-avatar"
                   />
@@ -372,15 +402,32 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
 
             <div className="edit-banner-box">
               <img
-                src="/banner.jpg"
+                src={draftBanner}
                 alt="Ma Banner well"
                 className="edit-banner-img"
               />
+              <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => handlePickImage(e, setDraftBanner)}
+              />
               <div className="edit-banner-actions">
-                <button type="button" className="edit-icon-btn">
+                <button
+                  type="button"
+                  className="edit-icon-btn"
+                  title="Ganti Banner"
+                  onClick={() => bannerInputRef.current?.click()}
+                >
                   🎀📸
                 </button>
-                <button type="button" className="edit-icon-btn">
+                <button
+                  type="button"
+                  className="edit-icon-btn"
+                  title="Reset Banner"
+                  onClick={() => setDraftBanner("/banner.jpg")}
+                >
                   ✦
                 </button>
               </div>
@@ -389,9 +436,21 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
             <div className="edit-modal-profile">
               <div className="edit-avatar">
                 <div className="edit-avt-circle">
-                  <img src="/juhoon.jpg" alt="ma Profil" />
+                  <img src={draftAvatar} alt="ma Profil" />
                 </div>
-                <button type="button" className="edit-plus-avt">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => handlePickImage(e, setDraftAvatar)}
+                />
+                <button
+                  type="button"
+                  className="edit-plus-avt"
+                  title="Ganti Foto Profil"
+                  onClick={() => avatarInputRef.current?.click()}
+                >
                   ⊹
                 </button>
               </div>
