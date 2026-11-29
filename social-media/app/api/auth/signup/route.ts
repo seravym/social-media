@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { username, email, passwordHash },
+      data: { username, email, passwordHash, name: username },
     });
 
     await createOtp(user.id, user.email);
