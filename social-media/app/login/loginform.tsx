@@ -2,11 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
+
+const inputClass =
+  "w-full rounded-full border border-line bg-accent-soft px-5 py-3 text-base text-[#171717] outline-none placeholder:text-muted focus:ring-2 focus:ring-accent sm:px-6 sm:py-4 sm:text-lg";
 
 export default function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -48,23 +53,33 @@ export default function LoginForm() {
           type="text"
           placeholder="Username"
           required
-          className="w-full rounded-full border border-[#f4a6b3] bg-[#fff5f5] px-6 py-4 text-lg text-[#171717] outline-none placeholder:text-[#9a7b84] focus:border-[#e0788f] focus:ring-2 focus:ring-[#f9b4bb]"
+          className={inputClass}
         />
       </div>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="password" className="text-lg font-bold">
-          Password
+            Password
         </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="Password"
-          required
-          className="w-full rounded-full border border-[#f4a6b3] bg-[#fff5f5] px-6 py-4 text-lg text-[#171717] outline-none placeholder:text-[#9a7b84] focus:border-[#e0788f] focus:ring-2 focus:ring-[#f9b4bb]"
-        />
-      </div>
+        <div className="relative">
+            <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="Password"
+            required
+            className={`${inputClass} pr-14`}
+            />
+            <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+            className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-accent"
+            >
+            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+        </div>
+        </div>
 
       {error && (
         <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-600">
@@ -75,7 +90,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={loading}
-        className="mt-2 w-full cursor-pointer rounded-full bg-[#f9b4bb] py-4 text-lg font-bold text-black transition hover:bg-[#f59ba5] disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-2 w-full cursor-pointer rounded-full bg-accent py-3 text-lg font-bold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:py-4"
       >
         {loading ? "Loading..." : "Login"}
       </button>
