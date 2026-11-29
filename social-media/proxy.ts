@@ -4,7 +4,7 @@ import { jwtVerify } from "jose";
 
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 
-const publicPaths = ["/login", "/signup", "/verify"];
+const publicPaths = ["/login", "/signup", "/verify", "/password"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
