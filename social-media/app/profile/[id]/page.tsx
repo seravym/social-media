@@ -145,21 +145,6 @@ function PostActionBar({
   );
 }
 
-const FALLBACK_POSTS: ProfilePost[] = [
-  {
-    id: "post-1",
-    content: "kenapa aku begadang terus??",
-    views: "1M" as unknown as number,
-    _count: { comments: 890, likes: 15 },
-  },
-  {
-    id: "post-2",
-    content: "Bismillah Front-End A",
-    views: "1M" as unknown as number,
-    _count: { comments: 8, likes: 15 },
-  },
-];
-
 export function ProfileContent({ initialId }: { initialId?: string }) {
   const params = useParams<{ id: string }>();
   const userId = initialId || params?.id || "";
@@ -364,10 +349,6 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     setLikedPostIds((prev) => ({ ...prev, [postKey]: nextLiked }));
     updateLikesCountInState(postKey, nextLiked ? 1 : -1);
 
-    if (postKey.startsWith("post-")) {
-      return;
-    }
-
     try {
       const res = await fetch(`/api/posts/${postKey}/like`, {
         method: "POST",
@@ -398,10 +379,6 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       ...prev,
       [postKey]: !prevSaved,
     }));
-
-    if (postKey.startsWith("post-")) {
-      return;
-    }
 
     try {
       const response = await fetch("/api/bookmarks", {
@@ -587,13 +564,12 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     setDraftUsername(sanitized ? `@${sanitized}` : "");
   };
 
-  const sourcePosts = posts.length > 0 ? posts : FALLBACK_POSTS;
   const visiblePosts =
     activeTab === "likes"
-      ? sourcePosts.filter((p) => Boolean(likedPostIds[p.id]))
+      ? posts.filter((p) => Boolean(likedPostIds[p.id]))
       : activeTab === "replies"
       ? []
-      : sourcePosts;
+      : posts;
 
   return (
     <div className="profile-layout">
@@ -665,27 +641,18 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
             onClick={() => setActiveTab("posts")}
           >
             Posts
-            {/* {activeTab === "posts" && (
-              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
-            )} */}
           </div>
           <div
             className={activeTab === "replies" ? "active" : ""}
             onClick={() => setActiveTab("replies")}
           >
             Replies
-            {/* {activeTab === "replies" && (
-              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
-            )} */}
           </div>
           <div
             className={activeTab === "likes" ? "active" : ""}
             onClick={() => setActiveTab("likes")}
           >
             Likes
-            {/* {activeTab === "likes" && (
-              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
-            )} */}
           </div>
         </section>
 
@@ -704,10 +671,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
 
         {visiblePosts.length > 0 ? (
           visiblePosts.map((post) => {
-            const isFallback = post.id.startsWith("post-");
-            const displayLikes = isFallback
-              ? (post._count?.likes ?? 0) + (likedPostIds[post.id] ? 1 : 0)
-              : post._count?.likes ?? 0;
+            const displayLikes = post._count?.likes ?? 0;
 
             return (
               <section className="profile-posts" key={post.id}>
@@ -763,11 +727,13 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
         ) : (
           <section className="profile-posts">
             <div className="post-item">
-              <p className="post-body" style={{ marginTop: 0 }}>
-                {activeTab === "likes"
+              <div className="post-body" style={{ marginTop: 0 }}>
+                {activeTab === "posts"
+                  ? "Belum ada postingan."
+                  : activeTab === "likes"
                   ? "Belum ada postingan yang di-like."
                   : "Belum ada balasan."}
-              </p>
+              </div>
             </div>
           </section>
         )}
