@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   House,
+  Compass,
   Newspaper,
   MessageCircle,
   Bell,
@@ -21,12 +21,13 @@ import "./Navbar.css";
 
 const navItems = [
   { label: "Beranda", href: "/home", icon: House },
-  { label: "Articles", href: "/articles", icon: Newspaper },
+  { label: "Jelajahi", href: "/explore", icon: Compass },
+  { label: "Artikel", href: "/articles", icon: Newspaper },
   { label: "Pesan", href: "/conversations", icon: MessageCircle },
   { label: "Notifikasi", href: "/notifications", icon: Bell },
   { label: "Komunitas", href: "/communities", icon: Users },
-  { label: "Lists", href: "/lists", icon: List },
-  { label: "Bookmarks", href: "/bookmark", icon: Bookmark },
+  { label: "Daftar", href: "/lists", icon: List },
+  { label: "Tersimpan", href: "/bookmark", icon: Bookmark },
   { label: "Profil", href: "/profile", icon: UserRound },
   { label: "Pengaturan", href: "/settings", icon: Settings },
 ];
@@ -53,7 +54,7 @@ export default function Navbar() {
   if (isAuthPage) return null;
 
   const sidebarItems = navItems.filter(
-    (item) => item.href !== "/profile"
+    (item) => item.href !== "/profile" && item.href !== "/explore"
   );
 
   return (
@@ -65,15 +66,15 @@ export default function Navbar() {
             type="button"
             className="navbar-menu-button"
             onClick={() => setMenuOpen(true)}
-            aria-label="Open navigation menu"
+            aria-label="Buka menu navigasi"
             aria-expanded={menuOpen}
           >
             <span className="navbar-x-logo">𝕏</span>
           </button>
 
           {/* DESKTOP BRAND */}
-          <Link href="/home" className="navbar-brand">
-            Social
+          <Link href="/home" className="navbar-brand" aria-label="Beranda">
+            <span className="navbar-x-logo">𝕏</span>
           </Link>
 
           {/* DESKTOP NAVIGATION */}
@@ -88,6 +89,7 @@ export default function Navbar() {
                 <Link
                   href={item.href}
                   key={item.href}
+                  aria-label={item.label}
                   className={`navbar-link ${isActive ? "active" : ""}`}
                 >
                   <Icon size={17} strokeWidth={1.9} />
@@ -97,7 +99,7 @@ export default function Navbar() {
             })}
           </nav>
 
-          {/* SEARCH BUTTON */}
+          {/* MOBILE SEARCH BUTTON */}
           <Link
             href="/explore"
             className={`navbar-search-link ${
@@ -125,16 +127,17 @@ export default function Navbar() {
               <Link
                 href="/home"
                 className="navbar-brand"
+                aria-label="Beranda"
                 onClick={() => setMenuOpen(false)}
               >
-                Social
+                <span className="navbar-x-logo">𝕏</span>
               </Link>
 
               <button
                 type="button"
                 className="sidebar-close-button"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close navigation menu"
+                aria-label="Tutup menu navigasi"
               >
                 <X size={25} />
               </button>
