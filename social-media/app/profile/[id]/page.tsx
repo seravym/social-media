@@ -13,6 +13,46 @@ type ProfilePost = {
   };
 };
 
+type MediaTransform = {
+  x: number;
+  y: number;
+  scale: number;
+};
+
+const DEFAULT_TRANSFORM: MediaTransform = { x: 0, y: 0, scale: 1 };
+
+function toTransformStyle(
+  t: MediaTransform,
+  extra?: React.CSSProperties
+): React.CSSProperties {
+  return {
+    transform: `translate(${t.x}px, ${t.y}px) scale(${t.scale})`,
+    transformOrigin: "center center",
+    ...extra,
+  };
+}
+
+function CropGridOverlay({ circular = false }: { circular?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 2,
+        borderRadius: circular ? "50%" : undefined,
+        backgroundImage: `
+          linear-gradient(to right, rgba(255, 255, 255, 0.45) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.45) 1px, transparent 1px)
+        `,
+        backgroundSize: "33.333% 33.333%",
+        boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.25)",
+      }}
+    />
+  );
+}
+
 function PostActionBar({
   postKey,
   commentsCount,
@@ -98,7 +138,7 @@ function PostActionBar({
 
 export function ProfileContent({ initialId }: { initialId?: string }) {
   const params = useParams<{ id: string }>();
-  const userId = initialId || params?.id || "seed_user_alice";
+  const userId = initialId || params?.id || "";
 
   const [isEditOpen, setIsEditOpen] = useState(false);
 
@@ -107,21 +147,43 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("/juhoon.jpg");
   const [bannerUrl, setBannerUrl] = useState("/banner.jpg");
+  const [bannerTransform, setBannerTransform] =
+    useState<MediaTransform>(DEFAULT_TRANSFORM);
+  const [avatarTransform, setAvatarTransform] =
+    useState<MediaTransform>(DEFAULT_TRANSFORM);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [joinedYear, setJoinedYear] = useState("2026");
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [savedPostIds, setSavedPostIds] = useState<Record<string, boolean>>({});
+  const [bookmarkNotice, setBookmarkNotice] = useState("");
 
   const [draftName, setDraftName] = useState(displayName);
   const [draftUsername, setDraftUsername] = useState(username);
   const [draftBio, setDraftBio] = useState(bio);
   const [draftAvatar, setDraftAvatar] = useState("/juhoon.jpg");
   const [draftBanner, setDraftBanner] = useState("/banner.jpg");
+  const [draftBannerTransform, setDraftBannerTransform] =
+    useState<MediaTransform>(DEFAULT_TRANSFORM);
+  const [draftAvatarTransform, setDraftAvatarTransform] =
+    useState<MediaTransform>(DEFAULT_TRANSFORM);
   const [saveError, setSaveError] = useState("");
 
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
+  const dragStateRef = useRef<{
+    target: "banner" | "avatar" | null;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  }>({
+    target: null,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  });
 
   useEffect(() => {
     if (!userId) return;
@@ -130,7 +192,10 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return;
-        const cleanUname = String(data.username || "username").replace(/^@+/, "");
+        const cleanUname = String(data.username || "username").replace(
+          /^@+/,
+          ""
+        );
         setDisplayName(data.name || "Nama Akun");
         setUsername(`@${cleanUname}`);
         setBio(data.bio || "");
@@ -147,18 +212,90 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
         }
       })
       .catch(() => undefined);
+
+    fetch("/api/bookmarks", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const items = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.bookmarks)
+          ? data.bookmarks
+          : Array.isArray(data?.data)
+          ? data.data
+          : [];
+        const initialMap: Record<string, boolean> = {};
+        for (const item of items) {
+          const pid = item?.postId || item?.post?.id || item?.id;
+          if (pid) initialMap[String(pid)] = true;
+        }
+        if (Object.keys(initialMap).length > 0) {
+          setSavedPostIds((prev) => ({ ...prev, ...initialMap }));
+        }
+      })
+      .catch(() => undefined);
   }, [userId]);
 
-  const toggleSavePost = (postKey: string) => {
+  const toggleSavePost = async (postKey: string) => {
+    const prevSaved = Boolean(savedPostIds[postKey]);
+    setBookmarkNotice("");
+
     setSavedPostIds((prev) => ({
       ...prev,
-      [postKey]: !prev[postKey],
+      [postKey]: !prevSaved,
     }));
+
+    if (postKey.startsWith("post-")) {
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/bookmarks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          postId: postKey,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setSavedPostIds((prev) => ({
+          ...prev,
+          [postKey]: prevSaved,
+        }));
+        setBookmarkNotice(
+          result?.error ||
+            result?.message ||
+            "Postingan belum terdaftar di database untuk di-bookmark."
+        );
+        return;
+      }
+
+      const payload = result?.data ?? result;
+      if (typeof payload?.bookmarked === "boolean") {
+        setSavedPostIds((prev) => ({ ...prev, [postKey]: payload.bookmarked }));
+      } else if (typeof payload?.isBookmarked === "boolean") {
+        setSavedPostIds((prev) => ({ ...prev, [postKey]: payload.isBookmarked }));
+      } else if (typeof payload?.saved === "boolean") {
+        setSavedPostIds((prev) => ({ ...prev, [postKey]: payload.saved }));
+      }
+    } catch {
+      setSavedPostIds((prev) => ({
+        ...prev,
+        [postKey]: prevSaved,
+      }));
+      setBookmarkNotice("Gagal terhubung ke server bookmark.");
+    }
   };
 
   const handlePickImage = (
     e: React.ChangeEvent<HTMLInputElement>,
-    onLoaded: (dataUrl: string) => void
+    onLoaded: (dataUrl: string) => void,
+    onResetTransform: () => void
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -167,10 +304,67 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         onLoaded(reader.result);
+        onResetTransform();
       }
     };
     reader.readAsDataURL(file);
     e.target.value = "";
+  };
+
+  const startDrag = (
+    target: "banner" | "avatar",
+    e: React.PointerEvent<HTMLElement>
+  ) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const current =
+      target === "banner" ? draftBannerTransform : draftAvatarTransform;
+    dragStateRef.current = {
+      target,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: current.x,
+      originY: current.y,
+    };
+  };
+
+  const moveDrag = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag.target) return;
+
+    const nextX = Math.round(drag.originX + (e.clientX - drag.startX));
+    const nextY = Math.round(drag.originY + (e.clientY - drag.startY));
+
+    if (drag.target === "banner") {
+      setDraftBannerTransform((prev) => ({ ...prev, x: nextX, y: nextY }));
+    } else {
+      setDraftAvatarTransform((prev) => ({ ...prev, x: nextX, y: nextY }));
+    }
+  };
+
+  const endDrag = () => {
+    dragStateRef.current.target = null;
+  };
+
+  const handleWheelZoom = (
+    target: "banner" | "avatar",
+    e: React.WheelEvent<HTMLElement>
+  ) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.15 : -0.15;
+
+    if (target === "banner") {
+      setDraftBannerTransform((prev) => ({
+        ...prev,
+        scale: Math.max(0.5, Number((prev.scale + delta).toFixed(2))),
+      }));
+    } else {
+      setDraftAvatarTransform((prev) => ({
+        ...prev,
+        scale: Math.max(0.5, Number((prev.scale + delta).toFixed(2))),
+      }));
+    }
   };
 
   const openEditModal = () => {
@@ -179,6 +373,8 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     setDraftBio(bio);
     setDraftAvatar(avatarUrl);
     setDraftBanner(bannerUrl);
+    setDraftBannerTransform(bannerTransform);
+    setDraftAvatarTransform(avatarTransform);
     setSaveError("");
     setIsEditOpen(true);
   };
@@ -212,13 +408,18 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     }
 
     const updated = await res.json().catch(() => null);
-    const savedUname = String(updated?.username || plainUsername).replace(/^@+/, "");
+    const savedUname = String(updated?.username || plainUsername).replace(
+      /^@+/,
+      ""
+    );
 
     setDisplayName(updated?.name || cleanName);
     setUsername(`@${savedUname}`);
     setBio(updated?.bio ?? cleanBio);
     setAvatarUrl(draftAvatar);
     setBannerUrl(draftBanner);
+    setBannerTransform(draftBannerTransform);
+    setAvatarTransform(draftAvatarTransform);
     setIsEditOpen(false);
   };
 
@@ -240,16 +441,18 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
             src={bannerUrl}
             alt="banner tercinta"
             className="banner-img"
+            style={toTransformStyle(bannerTransform)}
           />
         </section>
 
         <section className="profile-information">
           <div className="profile-top-row">
-            <div className="profile-picture">
+            <div className="profile-picture" style={{ overflow: "hidden" }}>
               <img
                 src={avatarUrl}
                 alt="Ma juhoon Profile"
                 className="avatar-img"
+                style={toTransformStyle(avatarTransform)}
               />
             </div>
 
@@ -286,16 +489,40 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
           <div>Likes</div>
         </section>
 
+        {bookmarkNotice && (
+          <p
+            style={{
+              color: "#e11d48",
+              fontSize: "12px",
+              padding: "6px 16px 0",
+              margin: 0,
+            }}
+          >
+            {bookmarkNotice}
+          </p>
+        )}
+
         {posts.length > 0 ? (
           posts.map((post) => (
             <section className="profile-posts" key={post.id}>
               <div className="post-item">
                 <div className="post-header-row">
-                  <img
-                    src={avatarUrl}
-                    alt="Foto Profil"
-                    className="post-avatar"
-                  />
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: "50%",
+                      overflow: "hidden",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={avatarUrl}
+                      alt="Foto Profil"
+                      className="post-avatar"
+                      style={toTransformStyle(avatarTransform)}
+                    />
+                  </div>
                   <div className="post-author-meta">
                     <strong className="post-display-name">{displayName}</strong>
                     <span className="post-username">{username}</span>
@@ -321,11 +548,22 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
             <section className="profile-posts">
               <div className="post-item">
                 <div className="post-header-row">
-                  <img
-                    src={avatarUrl}
-                    alt="Foto Profil"
-                    className="post-avatar"
-                  />
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: "50%",
+                      overflow: "hidden",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={avatarUrl}
+                      alt="Foto Profil"
+                      className="post-avatar"
+                      style={toTransformStyle(avatarTransform)}
+                    />
+                  </div>
                   <div className="post-author-meta">
                     <strong className="post-display-name">{displayName}</strong>
                     <span className="post-username">{username}</span>
@@ -349,11 +587,22 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
             <section className="profile-posts">
               <div className="post-item">
                 <div className="post-header-row">
-                  <img
-                    src={avatarUrl}
-                    alt="Foto Profil"
-                    className="post-avatar"
-                  />
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: "50%",
+                      overflow: "hidden",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={avatarUrl}
+                      alt="Foto Profil"
+                      className="post-avatar"
+                      style={toTransformStyle(avatarTransform)}
+                    />
+                  </div>
                   <div className="post-author-meta">
                     <strong className="post-display-name">{displayName}</strong>
                     <span className="post-username">{username}</span>
@@ -400,59 +649,217 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               </button>
             </div>
 
-            <div className="edit-banner-box">
+            <div
+              className="edit-banner-box"
+              onPointerDown={(e) => startDrag("banner", e)}
+              onPointerMove={moveDrag}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onWheel={(e) => handleWheelZoom("banner", e)}
+              style={{ touchAction: "none", cursor: "grab" }}
+            >
               <img
                 src={draftBanner}
                 alt="Ma Banner well"
                 className="edit-banner-img"
+                draggable={false}
+                style={toTransformStyle(draftBannerTransform, {
+                  userSelect: "none",
+                })}
               />
+              <CropGridOverlay />
               <input
                 ref={bannerInputRef}
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={(e) => handlePickImage(e, setDraftBanner)}
+                onChange={(e) =>
+                  handlePickImage(e, setDraftBanner, () =>
+                    setDraftBannerTransform(DEFAULT_TRANSFORM)
+                  )
+                }
               />
-              <div className="edit-banner-actions">
+              <div
+                className="edit-banner-actions"
+                style={{ zIndex: 3, gap: "18px" }}
+              >
                 <button
                   type="button"
                   className="edit-icon-btn"
                   title="Ganti Banner"
                   onClick={() => bannerInputRef.current?.click()}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: "50%",
+                    backgroundColor: "rgba(35, 35, 35, 0.72)",
+                    color: "#ffffff",
+                    border: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                  }}
                 >
-                  🎀📸
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="22"
+                    height="22"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
                 </button>
                 <button
                   type="button"
                   className="edit-icon-btn"
                   title="Reset Banner"
-                  onClick={() => setDraftBanner("/banner.jpg")}
+                  onClick={() => {
+                    setDraftBanner("/banner.jpg");
+                    setDraftBannerTransform(DEFAULT_TRANSFORM);
+                  }}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: "50%",
+                    backgroundColor: "rgba(35, 35, 35, 0.72)",
+                    color: "#ffffff",
+                    border: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                  }}
                 >
-                  ✦
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="22"
+                    height="22"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
                 </button>
               </div>
             </div>
 
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: "8px",
+                padding: "6px 24px 0",
+                fontSize: "11px",
+                color: "#3d3135",
+              }}
+            >
+              <span>Zoom Banner ({draftBannerTransform.scale.toFixed(1)}x)</span>
+              <input
+                type="range"
+                min={0.5}
+                max={6}
+                step={0.1}
+                value={draftBannerTransform.scale}
+                onChange={(e) =>
+                  setDraftBannerTransform((prev) => ({
+                    ...prev,
+                    scale: Number(e.target.value),
+                  }))
+                }
+                style={{ width: "120px", accentColor: "#7c3849" }}
+              />
+            </div>
+
             <div className="edit-modal-profile">
-              <div className="edit-avatar">
-                <div className="edit-avt-circle">
-                  <img src={draftAvatar} alt="ma Profil" />
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                }}
+              >
+                <div className="edit-avatar">
+                  <div
+                    className="edit-avt-circle"
+                    onPointerDown={(e) => startDrag("avatar", e)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    onWheel={(e) => handleWheelZoom("avatar", e)}
+                    style={{
+                      position: "relative",
+                      touchAction: "none",
+                      cursor: "grab",
+                    }}
+                  >
+                    <img
+                      src={draftAvatar}
+                      alt="ma Profil"
+                      draggable={false}
+                      style={toTransformStyle(draftAvatarTransform, {
+                        userSelect: "none",
+                      })}
+                    />
+                    <CropGridOverlay circular />
+                  </div>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) =>
+                      handlePickImage(e, setDraftAvatar, () =>
+                        setDraftAvatarTransform(DEFAULT_TRANSFORM)
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="edit-plus-avt"
+                    title="Ganti Foto Profil"
+                    onClick={() => avatarInputRef.current?.click()}
+                    style={{ zIndex: 3 }}
+                  >
+                    ⊹
+                  </button>
                 </div>
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => handlePickImage(e, setDraftAvatar)}
-                />
-                <button
-                  type="button"
-                  className="edit-plus-avt"
-                  title="Ganti Foto Profil"
-                  onClick={() => avatarInputRef.current?.click()}
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "4px",
+                    marginTop: "10px",
+                    fontSize: "11px",
+                    color: "#3d3135",
+                  }}
                 >
-                  ⊹
-                </button>
+                  <span>
+                    Zoom Foto ({draftAvatarTransform.scale.toFixed(1)}x)
+                  </span>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={6}
+                    step={0.1}
+                    value={draftAvatarTransform.scale}
+                    onChange={(e) =>
+                      setDraftAvatarTransform((prev) => ({
+                        ...prev,
+                        scale: Number(e.target.value),
+                      }))
+                    }
+                    style={{ width: "120px", accentColor: "#7c3849" }}
+                  />
+                </div>
               </div>
 
               <div className="edit-form-col">
@@ -487,7 +894,13 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
                 <span className="edit-bio-counter">{draftBio.length}/35</span>
 
                 {saveError && (
-                  <p style={{ color: "#e11d48", fontSize: "12px", margin: "4px 0" }}>
+                  <p
+                    style={{
+                      color: "#e11d48",
+                      fontSize: "12px",
+                      margin: "4px 0",
+                    }}
+                  >
                     {saveError}
                   </p>
                 )}

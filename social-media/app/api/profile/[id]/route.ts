@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSessionUserId } from "@/lib/session";
 
 export async function GET(
   _req: Request,
@@ -63,9 +64,23 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-    const body = await req.json().catch(() => null);
+    const sessionUserId = await getSessionUserId();
+    if (!sessionUserId) {
+      return NextResponse.json(
+        { error: "Silakan login terlebih dahulu" },
+        { status: 401 }
+      );
+    }
 
+    const { id } = await params;
+    if (sessionUserId !== id) {
+      return NextResponse.json(
+        { error: "Tidak memiliki izin mengedit profil ini" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     if (!body) {
       return NextResponse.json(
         { error: "Data tidak valid" },
@@ -104,7 +119,7 @@ export async function PUT(
     }
 
     const updated = await prisma.user.update({
-      where: { id },
+      where: { id: sessionUserId },
       data: {
         name: cleanName,
         username: cleanUsername,
