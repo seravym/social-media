@@ -38,3 +38,48 @@ export async function GET() {
     );
   }
 }
+
+export async function POST(req: Request) {
+  try {
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { error: "Silakan login terlebih dahulu" },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const content = String(body?.content || "").trim();
+
+    if (!content) {
+      return NextResponse.json(
+        { error: "Kritik dan saran tidak boleh kosong" },
+        { status: 400 }
+      );
+    }
+
+    const created = await prisma.feedback.create({
+      data: { content, userId },
+      include: {
+        user: {
+          select: { name: true, username: true },
+        },
+      },
+    });
+
+    return NextResponse.json({
+      id: created.id,
+      content: created.content,
+      createdAt: created.createdAt,
+      maskedName: maskText(created.user?.name || "Anonim"),
+      maskedUsername: `@${maskText(created.user?.username || "user")}`,
+    });
+  } catch (err) {
+    console.error("POST /api/feedback error:", err);
+    return NextResponse.json(
+      { error: "Gagal mengirim kritik dan saran" },
+      { status: 500 }
+    );
+  }
+}
