@@ -38,7 +38,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isAuthPage = ["/login", "/signup", "/verify"].some(
+  const isAuthPage = ["/login", "/signup", "/verify", "/password"].some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 

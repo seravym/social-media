@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
 
 const inputClass =
   "w-full rounded-full border border-line bg-accent-soft px-5 py-3 text-base text-[#171717] outline-none placeholder:text-muted focus:ring-2 focus:ring-accent sm:px-6 sm:py-4 sm:text-lg";
@@ -86,6 +87,13 @@ export default function LoginForm() {
           {error}
         </p>
       )}
+
+      <Link
+        href="/password"
+        className="-mt-2 self-end text-sm font-semibold text-accent hover:underline"
+        >
+        Lupa password?
+        </Link>
 
       <button
         type="submit"
