@@ -185,6 +185,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [likedPostIds, setLikedPostIds] = useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = useState<Record<string, boolean>>({});
   const [bookmarkNotice, setBookmarkNotice] = useState("");
+  const [shareNotice, setShareNotice] = useState("");
 
   const [newPostContent, setNewPostContent] = useState("");
   const [submittingPost, setSubmittingPost] = useState(false);
@@ -267,6 +268,37 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       })
       .catch(() => undefined);
   }, [userId]);
+
+  const handleShareProfile = async () => {
+    if (typeof window === "undefined") return;
+
+    const cleanHandle = username.replace(/^@+/, "");
+    const shareUrl = userId
+      ? `${window.location.origin}/profile/${userId}`
+      : window.location.href;
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const tempInput = document.createElement("input");
+        tempInput.value = shareUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+      }
+      setShareNotice(
+        `Link profil ${cleanHandle ? `@${cleanHandle}` : ""} disalin!`
+      );
+    } catch {
+      setShareNotice(shareUrl);
+    }
+
+    window.setTimeout(() => {
+      setShareNotice("");
+    }, 2500);
+  };
 
   const submitSidebarPost = async () => {
     const trimmed = newPostContent.trim();
@@ -601,7 +633,21 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               <button type="button" onClick={openEditModal}>
                 Edit Profile
               </button>
-              <button type="button">Share</button>
+              <button type="button" onClick={handleShareProfile}>
+                Share
+              </button>
+              {shareNotice && (
+                <span
+                  style={{
+                    fontSize: "12px",
+                    color: "#5b2733",
+                    fontWeight: 600,
+                    textAlign: "right",
+                  }}
+                >
+                  {shareNotice}
+                </span>
+              )}
             </div>
           </div>
 
@@ -674,13 +720,19 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
                         borderRadius: "50%",
                         overflow: "hidden",
                         flexShrink: 0,
+                        border: "2px solid #7c3849",
                       }}
                     >
                       <img
                         src={avatarUrl}
                         alt="Foto Profil"
                         className="post-avatar"
-                        style={toTransformStyle(avatarTransform)}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
                       />
                     </div>
                     <div className="post-author-meta">
