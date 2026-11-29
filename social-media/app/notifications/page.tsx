@@ -476,7 +476,7 @@ export default function NotificationsPage() {
       </div>
 
       {toast && (
-        <div className="fixed right-4 bottom-4 z-50 w-full max-w-xs">
+        <div className="fixed top-16 right-4 z-50 w-full max-w-xs">
           <div className="glass-panel flex items-center justify-between gap-3 rounded-xl px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-slate-900">

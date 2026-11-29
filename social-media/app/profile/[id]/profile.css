@@ -3,7 +3,7 @@
 }
 
 .profile-layout {
-display:flex;
+  display: flex;
   width: 100%;
   min-height: 100vh;
   background-color: #ffffff;
@@ -12,16 +12,17 @@ display:flex;
 }
 
 .profile-page {
-  width: 100%;
+  width: 75%;
+  flex-shrink: 0;
   border: 5px;
 }
 
 /* Banner lebar penuh */
 .profile-banner {
   position: relative;
-  width: 75%;
+  width: 100%;
   height: 180px;
-  overflow:hidden;
+  overflow: hidden;
 }
 
 .banner-img {
@@ -30,14 +31,13 @@ display:flex;
   height: 100%;
   object-fit: cover;
   display: block;
-
 }
 
 .profile-information {
-  width: 75%;
+  width: 100%;
   min-height: 350px;
   height: 300px;
-  background-color:#cfaab2 ;
+  background-color: #cfaab2;
   padding: 0 36px 28px;
 }
 
@@ -47,7 +47,6 @@ display:flex;
   justify-content: space-between;
   gap: 24px;
 }
-
 
 .profile-picture {
   width: 200px;
@@ -97,7 +96,7 @@ display:flex;
   flex-direction: column;
   gap: 10px;
   padding-top: 14px;
-  position: relative
+  position: relative;
 }
 
 .profile-actions button {
@@ -112,7 +111,7 @@ display:flex;
 }
 
 .profile-actions button:hover {
-  background-color: #EFD47A;
+  background-color: #efd47a;
 }
 
 .profile-details {
@@ -132,6 +131,12 @@ display:flex;
   color: #4a3b40;
 }
 
+.profile-bio {
+  margin: 6px 0;
+  font-size: 15px;
+  color: #2b2226;
+}
+
 .profile-joined {
   margin: 0;
   font-size: 15px;
@@ -140,7 +145,7 @@ display:flex;
 
 .profile-navigation {
   display: flex;
-  width: 75%;
+  width: 100%;
   background-color: #fbf7f8;
   border-bottom: 1px solid #8a4b5a;
   position: relative;
@@ -149,7 +154,6 @@ display:flex;
 .profile-navigation div {
   flex: 1;
   text-align: center;
-  
   padding: 16px 0;
   font-size: 16px;
   font-weight: 600;
@@ -163,8 +167,6 @@ display:flex;
   font-weight: 800;
 }
 
-
-
 .profile-navigation div.active::after {
   content: "";
   position: absolute;
@@ -176,13 +178,13 @@ display:flex;
 }
 
 .profile-posts {
-  width: 75%;
+  width: 100%;
   padding: 5px 0;
   background-color: #ffffff;
 }
 
 .post-item {
-width: 100%;
+  width: 100%;
   max-width: 100%;
   border: 1.5px solid #7c3849;
   background-color: #fbf7f8;
@@ -233,17 +235,71 @@ width: 100%;
 .post-actions {
   display: flex;
   align-items: center;
-  gap: 64px;
+  gap: 44px;
+  margin-top: 12px;
   font-size: 13px;
   color: #2b2226;
 }
 
-.post-actions span {
+.post-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #6f676a;
+  font-size: 13px;
   cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.post-action-btn:hover {
+  color: #181518;
+}
+
+.post-action-btn.is-saved,
+.post-action-btn.is-saved .saved-label {
+  color: #e11d63;
+  font-weight: 700;
+}
+
+/* Sidebar kanan */
+.profile-sidebar {
+  width: 25%;
+  flex-shrink: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background-color: #ffffff;
+}
+
+.profile-sidebar textarea {
+  width: 100%;
+  min-width: 140px;
+  max-width: 100%;
+  min-height: 110px;
+  padding: 6px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #181518;
+  font-size: 14px;
+  line-height: 1.4;
+  resize: both;
+  outline: none;
+  margin: 0;
+  text-align: left;
+}
+
+.profile-sidebar textarea:focus {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
 }
 
 /* Overlay & Kartu Modal */
@@ -429,13 +485,13 @@ width: 100%;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-align-items: center;
-  
+  align-items: center;
 }
 
 .edit-save-btn:hover {
   background-color: #cfaab2;
 }
+
 .post-header-row {
   display: flex;
   align-items: center;
@@ -456,4 +512,48 @@ align-items: center;
 .post-username {
   font-size: 13px;
   color: #5a4a4e;
+}
+
+.post-action-btn.is-liked {
+  color: #f36395;
+  font-weight: 700;
+}
+
+.profile-navigation div {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  padding: 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #4a3b40;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.profile-navigation div.active {
+  font-weight: 800;
+  color: #5b2733;
+}
+
+.profile-navigation div.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 64px;
+  height: 3px;
+  background-color: #7c3849;
+}
+
+.tab-active-indicator {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  height: 18px;
+  object-fit: contain;
+  pointer-events: none;
 }

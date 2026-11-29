@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import ApplyDisplay from "@/components/ApplyDisplay";
 import Navbar from "@/components/Navbar";
+import { GlobalNotificationToast } from "@/components/GlobalNotificationToast";
 import { Suspense } from "react";
 
 const geistSans = Geist({
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ApplyDisplay />
         <Suspense fallback={null}>
           <Navbar />
+          <GlobalNotificationToast />
         </Suspense>
         {children}
       </body>

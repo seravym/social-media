@@ -98,6 +98,8 @@ export function VibeNotesBar({
   const [viewerNotice, setViewerNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const conversationCount = conversations.length;
+
   const loadStatuses = useCallback(async () => {
     try {
       const res = await fetch("/api/conversations/status", {
@@ -140,7 +142,7 @@ export function VibeNotesBar({
     return () => {
       active = false;
     };
-  }, []);
+  }, [conversationCount]);
 
   const myStatuses = useMemo(
     () =>
