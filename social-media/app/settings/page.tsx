@@ -15,6 +15,7 @@ import {
   Users,
   VolumeX,
 } from "lucide-react";
+import LogoutButton from "@/components/logoutbutton";
 
 type WhoCanMessage = "everyone" | "following" | "none";
 
@@ -260,6 +261,9 @@ export default function SettingsPage() {
                   </div>
                 )}
               </div>
+            </li>
+            <li>
+              <LogoutButton />
             </li>
           </ul>
         </div>
