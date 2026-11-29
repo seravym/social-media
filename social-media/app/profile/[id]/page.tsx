@@ -58,14 +58,18 @@ function PostActionBar({
   commentsCount,
   likesCount,
   viewsText,
+  liked,
   saved,
+  onToggleLike,
   onToggleSave,
 }: {
   postKey: string;
   commentsCount: number | string;
   likesCount: number | string;
   viewsText: number | string;
+  liked: boolean;
   saved: boolean;
+  onToggleLike: (key: string) => void;
   onToggleSave: (key: string) => void;
 }) {
   return (
@@ -84,12 +88,17 @@ function PostActionBar({
         <span>{commentsCount}</span>
       </button>
 
-      <button type="button" className="post-action-btn" aria-label="Suka">
+      <button
+        type="button"
+        onClick={() => onToggleLike(postKey)}
+        className={`post-action-btn ${liked ? "is-liked" : ""}`}
+        aria-label="Suka"
+      >
         <svg
           viewBox="0 0 24 24"
           width="16"
           height="16"
-          fill="none"
+          fill={liked ? "currentColor" : "none"}
           stroke="currentColor"
           strokeWidth="1.8"
         >
@@ -136,11 +145,29 @@ function PostActionBar({
   );
 }
 
+const FALLBACK_POSTS: ProfilePost[] = [
+  {
+    id: "post-1",
+    content: "kenapa aku begadang terus??",
+    views: "1M" as unknown as number,
+    _count: { comments: 890, likes: 15 },
+  },
+  {
+    id: "post-2",
+    content: "Bismillah Front-End A",
+    views: "1M" as unknown as number,
+    _count: { comments: 8, likes: 15 },
+  },
+];
+
 export function ProfileContent({ initialId }: { initialId?: string }) {
   const params = useParams<{ id: string }>();
   const userId = initialId || params?.id || "";
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"posts" | "replies" | "likes">(
+    "posts"
+  );
 
   const [displayName, setDisplayName] = useState("Nama Akun");
   const [username, setUsername] = useState("@username");
@@ -155,8 +182,13 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [followingCount, setFollowingCount] = useState(0);
   const [joinedYear, setJoinedYear] = useState("2026");
   const [posts, setPosts] = useState<ProfilePost[]>([]);
+  const [likedPostIds, setLikedPostIds] = useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = useState<Record<string, boolean>>({});
   const [bookmarkNotice, setBookmarkNotice] = useState("");
+
+  const [newPostContent, setNewPostContent] = useState("");
+  const [submittingPost, setSubmittingPost] = useState(false);
+  const [postError, setPostError] = useState("");
 
   const [draftName, setDraftName] = useState(displayName);
   const [draftUsername, setDraftUsername] = useState(username);
@@ -235,6 +267,96 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       })
       .catch(() => undefined);
   }, [userId]);
+
+  const submitSidebarPost = async () => {
+    const trimmed = newPostContent.trim();
+    if (!trimmed || submittingPost) return;
+
+    setSubmittingPost(true);
+    setPostError("");
+
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: trimmed }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        setPostError(data?.error || "Gagal membuat postingan");
+        return;
+      }
+
+      const created = data?.post ?? data;
+      const mappedPost: ProfilePost = {
+        id: created?.id || `temp-${Date.now()}`,
+        content: created?.content ?? trimmed,
+        views: created?.views ?? 0,
+        _count: {
+          comments: created?._count?.comments ?? created?.repliesCount ?? 0,
+          likes: created?._count?.likes ?? created?.likesCount ?? 0,
+        },
+      };
+
+      setPosts((prev) => [mappedPost, ...prev]);
+      setNewPostContent("");
+      setActiveTab("posts");
+    } catch {
+      setPostError("Gagal mengirim postingan");
+    } finally {
+      setSubmittingPost(false);
+    }
+  };
+
+  const updateLikesCountInState = (postKey: string, delta: number) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postKey
+          ? {
+              ...p,
+              _count: {
+                ...p._count,
+                likes: Math.max(0, (p._count?.likes ?? 0) + delta),
+              },
+            }
+          : p
+      )
+    );
+  };
+
+  const toggleLikePost = async (postKey: string) => {
+    const prevLiked = Boolean(likedPostIds[postKey]);
+    const nextLiked = !prevLiked;
+
+    setLikedPostIds((prev) => ({ ...prev, [postKey]: nextLiked }));
+    updateLikesCountInState(postKey, nextLiked ? 1 : -1);
+
+    if (postKey.startsWith("post-")) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/posts/${postKey}/like`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        setLikedPostIds((prev) => ({ ...prev, [postKey]: prevLiked }));
+        updateLikesCountInState(postKey, prevLiked ? 1 : -1);
+        return;
+      }
+
+      if (typeof data?.liked === "boolean" && data.liked !== nextLiked) {
+        setLikedPostIds((prev) => ({ ...prev, [postKey]: data.liked }));
+        updateLikesCountInState(postKey, data.liked ? 1 : -1);
+      }
+    } catch {
+      setLikedPostIds((prev) => ({ ...prev, [postKey]: prevLiked }));
+      updateLikesCountInState(postKey, prevLiked ? 1 : -1);
+    }
+  };
 
   const toggleSavePost = async (postKey: string) => {
     const prevSaved = Boolean(savedPostIds[postKey]);
@@ -433,6 +555,14 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
     setDraftUsername(sanitized ? `@${sanitized}` : "");
   };
 
+  const sourcePosts = posts.length > 0 ? posts : FALLBACK_POSTS;
+  const visiblePosts =
+    activeTab === "likes"
+      ? sourcePosts.filter((p) => Boolean(likedPostIds[p.id]))
+      : activeTab === "replies"
+      ? []
+      : sourcePosts;
+
   return (
     <div className="profile-layout">
       <main className="profile-page">
@@ -484,9 +614,33 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
         </section>
 
         <section className="profile-navigation">
-          <div className="active">Posts</div>
-          <div>Replies</div>
-          <div>Likes</div>
+          <div
+            className={activeTab === "posts" ? "active" : ""}
+            onClick={() => setActiveTab("posts")}
+          >
+            Posts
+            {/* {activeTab === "posts" && (
+              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
+            )} */}
+          </div>
+          <div
+            className={activeTab === "replies" ? "active" : ""}
+            onClick={() => setActiveTab("replies")}
+          >
+            Replies
+            {/* {activeTab === "replies" && (
+              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
+            )} */}
+          </div>
+          <div
+            className={activeTab === "likes" ? "active" : ""}
+            onClick={() => setActiveTab("likes")}
+          >
+            Likes
+            {/* {activeTab === "likes" && (
+              <img src="/tab-indicator.png" alt="" className="tab-active-indicator" />
+            )} */}
+          </div>
         </section>
 
         {bookmarkNotice && (
@@ -502,136 +656,96 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
           </p>
         )}
 
-        {posts.length > 0 ? (
-          posts.map((post) => (
-            <section className="profile-posts" key={post.id}>
-              <div className="post-item">
-                <div className="post-header-row">
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: "50%",
-                      overflow: "hidden",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <img
-                      src={avatarUrl}
-                      alt="Foto Profil"
-                      className="post-avatar"
-                      style={toTransformStyle(avatarTransform)}
+        {visiblePosts.length > 0 ? (
+          visiblePosts.map((post) => {
+            const isFallback = post.id.startsWith("post-");
+            const displayLikes = isFallback
+              ? (post._count?.likes ?? 0) + (likedPostIds[post.id] ? 1 : 0)
+              : post._count?.likes ?? 0;
+
+            return (
+              <section className="profile-posts" key={post.id}>
+                <div className="post-item">
+                  <div className="post-header-row">
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: "50%",
+                        overflow: "hidden",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={avatarUrl}
+                        alt="Foto Profil"
+                        className="post-avatar"
+                        style={toTransformStyle(avatarTransform)}
+                      />
+                    </div>
+                    <div className="post-author-meta">
+                      <strong className="post-display-name">
+                        {displayName}
+                      </strong>
+                      <span className="post-username">{username}</span>
+                    </div>
+                  </div>
+
+                  <div className="post-body">
+                    <p>{post.content}</p>
+                    <PostActionBar
+                      postKey={post.id}
+                      commentsCount={post._count?.comments ?? 0}
+                      likesCount={displayLikes}
+                      viewsText={post.views ?? 0}
+                      liked={Boolean(likedPostIds[post.id])}
+                      saved={Boolean(savedPostIds[post.id])}
+                      onToggleLike={toggleLikePost}
+                      onToggleSave={toggleSavePost}
                     />
                   </div>
-                  <div className="post-author-meta">
-                    <strong className="post-display-name">{displayName}</strong>
-                    <span className="post-username">{username}</span>
-                  </div>
                 </div>
-
-                <div className="post-body">
-                  <p>{post.content}</p>
-                  <PostActionBar
-                    postKey={post.id}
-                    commentsCount={post._count?.comments ?? 0}
-                    likesCount={post._count?.likes ?? 0}
-                    viewsText={post.views ?? 0}
-                    saved={Boolean(savedPostIds[post.id])}
-                    onToggleSave={toggleSavePost}
-                  />
-                </div>
-              </div>
-            </section>
-          ))
+              </section>
+            );
+          })
         ) : (
-          <>
-            <section className="profile-posts">
-              <div className="post-item">
-                <div className="post-header-row">
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: "50%",
-                      overflow: "hidden",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <img
-                      src={avatarUrl}
-                      alt="Foto Profil"
-                      className="post-avatar"
-                      style={toTransformStyle(avatarTransform)}
-                    />
-                  </div>
-                  <div className="post-author-meta">
-                    <strong className="post-display-name">{displayName}</strong>
-                    <span className="post-username">{username}</span>
-                  </div>
-                </div>
-
-                <div className="post-body">
-                  <p>kenapa aku begadang terus??</p>
-                  <PostActionBar
-                    postKey="post-1"
-                    commentsCount={890}
-                    likesCount={15}
-                    viewsText="1M"
-                    saved={Boolean(savedPostIds["post-1"])}
-                    onToggleSave={toggleSavePost}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section className="profile-posts">
-              <div className="post-item">
-                <div className="post-header-row">
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: "50%",
-                      overflow: "hidden",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <img
-                      src={avatarUrl}
-                      alt="Foto Profil"
-                      className="post-avatar"
-                      style={toTransformStyle(avatarTransform)}
-                    />
-                  </div>
-                  <div className="post-author-meta">
-                    <strong className="post-display-name">{displayName}</strong>
-                    <span className="post-username">{username}</span>
-                  </div>
-                </div>
-
-                <div className="post-body">
-                  <p>Bismillah Front-End A</p>
-                  <PostActionBar
-                    postKey="post-2"
-                    commentsCount={8}
-                    likesCount={15}
-                    viewsText="1M"
-                    saved={Boolean(savedPostIds["post-2"])}
-                    onToggleSave={toggleSavePost}
-                  />
-                </div>
-              </div>
-            </section>
-          </>
+          <section className="profile-posts">
+            <div className="post-item">
+              <p className="post-body" style={{ marginTop: 0 }}>
+                {activeTab === "likes"
+                  ? "Belum ada postingan yang di-like."
+                  : "Belum ada balasan."}
+              </p>
+            </div>
+          </section>
         )}
       </main>
 
       <aside className="profile-sidebar">
-        <input type="text" placeholder="Search..." />
-        <div>
-          <h3>Trending</h3>
-          <p>#randomtrend</p>
-        </div>
+        <textarea
+          rows={4}
+          placeholder={submittingPost ? "Mengirim..." : "What is happening?!"}
+          value={newPostContent}
+          disabled={submittingPost}
+          onChange={(e) => setNewPostContent(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              submitSidebarPost();
+            }
+          }}
+        />
+        {postError && (
+          <p
+            style={{
+              color: "#e11d48",
+              fontSize: "12px",
+              margin: "6px 0 0",
+            }}
+          >
+            {postError}
+          </p>
+        )}
       </aside>
 
       {isEditOpen && (
