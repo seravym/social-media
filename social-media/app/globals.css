@@ -24,7 +24,7 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
@@ -174,4 +174,14 @@ html[data-theme="dark"] video {
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 0 10px rgba(148, 163, 184, 0.08),
     0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--accent-soft) inset;
+  -webkit-text-fill-color: #171717;
+  caret-color: #171717;
+  transition: background-color 9999s ease-in-out 0s;
 }

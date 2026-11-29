@@ -8,24 +8,24 @@ datasource db {
 }
 
 model User {
-  id              String           @id @default(cuid())
-  email           String           @unique
-  name            String?
-  username        String           @unique
-  avatarUrl       String?
-  createdAt       DateTime         @default(now())
-  passwordHash    String?
-  emailVerified   DateTime?
-  otpCodes        OtpCode[]
-  bio             String?
-  phone           String?
-  birthDate       DateTime?
-  settings        UserSettings?
-  mutedWords      MutedWord[]
-  mutedAccounts   MutedAccount[]
-  blockedAccounts BlockedAccount[]
-  searchHistory   SearchHistory[]
-  explorePosts    ExplorePost[]
+  id               String            @id @default(cuid())
+  email            String            @unique
+  name             String?
+  username         String            @unique
+  avatarUrl        String?
+  createdAt        DateTime          @default(now())
+  passwordHash     String?
+  emailVerified    DateTime?
+  otpCodes         OtpCode[]
+  bio              String?
+  phone            String?
+  birthDate        DateTime?
+  settings         UserSettings?
+  mutedWords       MutedWord[]
+  mutedAccounts    MutedAccount[]
+  blockedAccounts  BlockedAccount[]
+  searchHistory    SearchHistory[]
+  explorePosts     ExplorePost[]
   exploreReactions ExploreReaction[]
   exploreComments  ExploreComment[]
 
@@ -37,6 +37,7 @@ model User {
   conversations    ConversationMember[]
   messages         Message[]
   messageReactions MessageReaction[]
+  statuses         UserStatus[]
 
   // COMMUNITIES
   createdCommunities   Community[]
@@ -195,6 +196,20 @@ model MessageReaction {
 
   @@unique([messageId, userId])
   @@index([userId])
+}
+
+model UserStatus {
+  id        String   @id @default(cuid())
+  userId    String
+  text      String   @default("")
+  imageUrl  String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
 }
 
 model Article {
@@ -454,12 +469,12 @@ enum ExploreReactionType {
 }
 
 model ExploreReaction {
-  id        String               @id @default(cuid())
+  id        String              @id @default(cuid())
   type      ExploreItemType
   entityId  String
   kind      ExploreReactionType
   userId    String
-  createdAt DateTime             @default(now())
+  createdAt DateTime            @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
