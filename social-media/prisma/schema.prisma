@@ -56,6 +56,9 @@ model User {
   // BOOKMARK
   bookmarks Bookmark[]
 
+  // FEEDBACK
+  feedbacks Feedback[]
+
   // POSTS
   posts        Post[]        @relation("PostAuthor")
   postComments PostComment[] @relation("PostCommentAuthor")
@@ -272,25 +275,23 @@ model ArticleBookmark {
 }
 
 model UserSettings {
-  userId String @id
-
-  theme    String @default("light")
-  fontSize String @default("medium")
-  language String @default("id")
-
-  protectPosts      Boolean @default(false)
-  allowPhotoTag     Boolean @default(true)
-  showInSuggestions Boolean @default(true)
-  whoCanReply       String  @default("everyone")
-  whoCanTag         String  @default("everyone")
-  whoCanMessage     String  @default("everyone")
-
-  notifyLikes   Boolean @default(true)
-  notifyFollows Boolean @default(true)
-  notifyReplies Boolean @default(true)
-  notifyToast   Boolean @default(true)
-
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  theme             String   @default("light")
+  fontSize          String   @default("medium")
+  language          String   @default("id")
+  protectPosts      Boolean  @default(false)
+  allowPhotoTag     Boolean  @default(true)
+  showInSuggestions Boolean  @default(true)
+  whoCanReply       String   @default("everyone")
+  whoCanTag         String   @default("everyone")
+  whoCanMessage     String   @default("everyone")
+  notifyLikes       Boolean  @default(true)
+  notifyFollows     Boolean  @default(true)
+  notifyReplies     Boolean  @default(true)
+  notifyToast       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -495,4 +496,12 @@ model ExploreComment {
 
   @@index([type, entityId, createdAt])
   @@index([userId, createdAt])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  content   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 }

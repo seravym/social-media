@@ -1,0 +1,121 @@
+.feedback-page {
+  max-width: 640px;
+  margin: 24px auto;
+  padding: 0 16px 40px;
+}
+
+.feedback-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #5b2733;
+  margin: 0 0 14px;
+}
+
+.feedback-form {
+  margin-bottom: 22px;
+}
+
+.feedback-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #7c3849;
+  background-color: #fbf7f8;
+  color: #181518;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.feedback-textarea:focus {
+  border-color: #5b2733;
+  box-shadow: 0 0 0 3px rgba(124, 56, 73, 0.15);
+}
+
+.feedback-textarea:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.feedback-error {
+  color: #e11d48;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+
+.feedback-submit-btn {
+  margin-top: 10px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: 1.5px solid #7c3849;
+  background-color: #cfaab2;
+  color: #181518;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.feedback-submit-btn:hover:not(:disabled) {
+  background-color: #c1959f;
+}
+
+.feedback-submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.feedback-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feedback-card {
+  border: 1.5px solid #7c3849;
+  background-color: #fbf7f8;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.feedback-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.feedback-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #181518;
+}
+
+.feedback-username {
+  font-size: 13px;
+  color: #6f676a;
+}
+
+.feedback-content {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #181518;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feedback-empty {
+  font-size: 14px;
+  color: #6f676a;
+  margin: 0;
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSessionUserId } from "@/lib/session";
 
 export async function GET(
   _req: Request,
@@ -63,23 +64,66 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-    const body = await req.json();
+    const sessionUserId = await getSessionUserId();
+    if (!sessionUserId) {
+      return NextResponse.json(
+        { error: "Silakan login terlebih dahulu" },
+        { status: 401 }
+      );
+    }
 
-    const cleanName = String(body.displayName || "").trim() || "Nama Akun";
-    const rawUsername = String(body.username || "")
+    const { id } = await params;
+    if (sessionUserId !== id) {
+      return NextResponse.json(
+        { error: "Tidak memiliki izin mengedit profil ini" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json(
+        { error: "Data tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const cleanName = String(body.displayName ?? body.name ?? "").trim();
+    const cleanUsername = String(body.username ?? "")
+      .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, "")
+      .replace(/^@+/, "")
+      .replace(/[^a-z0-9_]/g, "")
       .slice(0, 15);
-    const cleanUsername = rawUsername ? `@${rawUsername}` : "@username";
-    const cleanBio = String(body.bio || "").slice(0, 35);
+    const cleanBio = String(body.bio ?? "").trim().slice(0, 160);
+
+    if (!cleanName) {
+      return NextResponse.json(
+        { error: "Nama wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    if (cleanName.length > 50) {
+      return NextResponse.json(
+        { error: "Nama maksimal 50 karakter." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[a-z0-9_]{3,15}$/.test(cleanUsername)) {
+      return NextResponse.json(
+        { error: "Username 3-15 karakter: huruf kecil, angka, atau underscore." },
+        { status: 400 }
+      );
+    }
 
     const updated = await prisma.user.update({
-      where: { id },
+      where: { id: sessionUserId },
       data: {
         name: cleanName,
         username: cleanUsername,
-        bio: cleanBio,
+        bio: cleanBio || null,
       },
       select: {
         id: true,

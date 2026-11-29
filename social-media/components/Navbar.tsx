@@ -16,6 +16,7 @@ import {
   Settings,
   Search,
   X,
+  MessageSquarePlus,
 } from "lucide-react";
 import "./Navbar.css";
 
@@ -29,6 +30,7 @@ const navItems = [
   { label: "Daftar", href: "/lists", icon: List },
   { label: "Tersimpan", href: "/bookmark", icon: Bookmark },
   { label: "Profil", href: "/profile", icon: UserRound },
+  { label: "Kritik & Saran", href: "/feedback", icon: MessageSquarePlus },
   { label: "Pengaturan", href: "/settings", icon: Settings },
 ];
 
