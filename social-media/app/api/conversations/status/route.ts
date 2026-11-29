@@ -11,8 +11,64 @@ export const GET = authed(async (me) => {
     where: { expiresAt: { lte: now } },
   });
 
+  const [self, follows, memberships, myBlocks] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: me.id },
+      select: { username: true },
+    }),
+    prisma.follow.findMany({
+      where: { followerId: me.id },
+      select: { followingId: true },
+    }),
+    prisma.conversationMember.findMany({
+      where: { userId: me.id, hiddenAt: null },
+      select: {
+        conversation: {
+          select: {
+            members: {
+              select: { userId: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.blockedAccount.findMany({
+      where: { userId: me.id },
+      select: { username: true },
+    }),
+  ]);
+
+  const blockedByOthers = self?.username
+    ? await prisma.blockedAccount.findMany({
+        where: { username: self.username.toLowerCase() },
+        select: { userId: true },
+      })
+    : [];
+
+  const blockedUserIds = new Set(blockedByOthers.map((b) => b.userId));
+  const blockedUsernames = new Set(
+    myBlocks.map((b) => b.username.toLowerCase()),
+  );
+
+  const allowedUserIds = new Set<string>([me.id]);
+  for (const f of follows) {
+    if (!blockedUserIds.has(f.followingId)) {
+      allowedUserIds.add(f.followingId);
+    }
+  }
+  for (const m of memberships) {
+    for (const member of m.conversation.members) {
+      if (!blockedUserIds.has(member.userId)) {
+        allowedUserIds.add(member.userId);
+      }
+    }
+  }
+
   const rows = await prisma.userStatus.findMany({
-    where: { expiresAt: { gt: now } },
+    where: {
+      expiresAt: { gt: now },
+      userId: { in: Array.from(allowedUserIds) },
+    },
     include: {
       user: {
         select: {
@@ -27,20 +83,26 @@ export const GET = authed(async (me) => {
     take: 50,
   });
 
-  const items = rows.map((row) => ({
-    id: row.id,
-    userId: row.userId,
-    text: row.text,
-    imageUrl: row.imageUrl,
-    createdAt: row.createdAt.toISOString(),
-    expiresAt: row.expiresAt.toISOString(),
-    user: {
-      id: row.user.id,
-      displayName: row.user.name?.trim() || row.user.username,
-      username: row.user.username,
-      avatarUrl: row.user.avatarUrl,
-    },
-  }));
+  const items = rows
+    .filter(
+      (row) =>
+        row.userId === me.id ||
+        !blockedUsernames.has(row.user.username.toLowerCase()),
+    )
+    .map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      text: row.text,
+      imageUrl: row.imageUrl,
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+      user: {
+        id: row.user.id,
+        displayName: row.user.name?.trim() || row.user.username,
+        username: row.user.username,
+        avatarUrl: row.user.avatarUrl,
+      },
+    }));
 
   return json({ currentUserId: me.id, items });
 });
@@ -62,7 +124,7 @@ export const POST = authed(async (me, req) => {
   }
 
   if (imageUrl) {
-    if (imageUrl.length > 700_000) {
+    if (imageUrl.length > 1_200_000) {
       return json({ error: "Ukuran foto terlalu besar." }, 400);
     }
     if (!IMAGE_DATA_URL_RE.test(imageUrl) && !HTTP_URL_RE.test(imageUrl)) {
