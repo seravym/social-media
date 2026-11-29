@@ -83,7 +83,7 @@ export function MessageBubble({
   const sharedPost = parsePostShare(message.body);
   const isDeleted = Boolean(message.deletedAt);
   const canManage = isMine && !isDeleted;
-  const timeText = new Date(message.createdAt).toLocaleTimeString([], {
+  const timeText = new Date(message.createdAt).toLocaleTimeString("id-ID", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -271,7 +271,10 @@ export function MessageBubble({
           {reactions.length > 0 && !isDeleted && (
             <span className="absolute -bottom-2.5 right-2 flex items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-xs shadow-2xs">
               {reactions.map((item) => (
-                <span key={item.emoji} className={item.mine ? "font-semibold" : undefined}>
+                <span
+                  key={item.emoji}
+                  className={item.mine ? "font-semibold" : undefined}
+                >
                   {item.emoji}
                   {item.count > 1 ? ` ${item.count}` : ""}
                 </span>
@@ -303,7 +306,13 @@ export function MessageBubble({
               title="Balas pesan"
               className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <polyline points="9 17 4 12 9 7" />
                 <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
               </svg>
@@ -313,10 +322,18 @@ export function MessageBubble({
               onClick={() => onPin(message)}
               title={isPinned ? "Lepas sematan" : "Sematkan pesan"}
               className={`rounded-md p-1 transition hover:bg-slate-100 ${
-                isPinned ? "text-[#b85c7a]" : "text-slate-500 hover:text-slate-800"
+                isPinned
+                  ? "text-[#b85c7a]"
+                  : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <line x1="12" y1="17" x2="12" y2="22" />
                 <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
               </svg>

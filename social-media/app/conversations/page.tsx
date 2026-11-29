@@ -704,11 +704,11 @@ export default function ConversationsPage() {
 
   return (
     <div
-      className={`min-h-[calc(100dvh-4rem)] p-2.5 text-slate-900 transition-colors sm:p-4 ${
+      className={`min-h-[calc(100dvh-72px)] p-0 text-slate-900 transition-colors md:p-4 ${
         vanishMode ? "bg-dot-canvas-dark" : "bg-dot-canvas"
       }`}
     >
-      <div className="mx-auto flex h-[calc(100dvh-5.25rem)] max-w-6xl gap-4 sm:h-[calc(100dvh-6rem)]">
+      <div className="mx-auto flex h-[calc(100dvh-72px)] max-w-6xl md:h-[calc(100dvh-72px-2rem)] md:gap-4">
         <ChatSidebar
           conversations={displayConversations}
           selectedId={selectedId}
@@ -724,7 +724,7 @@ export default function ConversationsPage() {
         <main
           className={`${
             selectedId ? "flex" : "hidden md:flex"
-          } glass-panel relative flex-1 overflow-hidden rounded-2xl`}
+          } glass-panel relative flex-1 overflow-hidden rounded-2xl max-md:rounded-none max-md:border-0 max-md:shadow-none`}
         >
           {!selectedId ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">

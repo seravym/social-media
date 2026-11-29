@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ChevronLeft } from "lucide-react";
 import type { ChatMessageDto } from "@/lib/types";
 
 interface ChatHeaderProps {
@@ -37,17 +38,19 @@ export function ChatHeader({
             : "border-white/75 bg-white/45 text-slate-900 backdrop-blur-md"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
           <button
             type="button"
             onClick={onBack}
-            className={`rounded-lg px-2 py-1 text-xs font-medium md:hidden ${
+            aria-label="Kembali"
+            title="Kembali"
+            className={`-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition md:hidden ${
               vanishMode
-                ? "text-slate-300 hover:bg-slate-800"
-                : "text-slate-600 hover:bg-white/70"
+                ? "text-slate-300 hover:bg-slate-800 hover:text-white"
+                : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
             }`}
           >
-            Kembali
+            <ChevronLeft className="h-5 w-5" strokeWidth={2.2} />
           </button>
 
           {avatarUrl ? (
@@ -57,14 +60,33 @@ export function ChatHeader({
               width={38}
               height={38}
               unoptimized
-              className="h-9 w-9 shrink-0 rounded-full object-cover"
+              className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200/70"
             />
+          ) : isSelfNotes ? (
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                vanishMode
+                  ? "bg-slate-800 text-slate-200"
+                  : "bg-[#faf0f3] text-[#b85c7a] ring-1 ring-[#b85c7a]/20"
+              }`}
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </div>
           ) : (
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
                 vanishMode
                   ? "bg-slate-800 text-slate-200"
-                  : "glass-chip text-slate-700"
+                  : "bg-[#faf0f3] text-[#b85c7a] ring-1 ring-[#b85c7a]/20"
               }`}
             >
               {name.charAt(0).toUpperCase()}
