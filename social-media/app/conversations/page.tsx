@@ -17,6 +17,7 @@ import {
 } from "@/components/conversations/ChatSettingsDrawer";
 
 const SELF_NOTES_KEY = "social_media_self_notes_v1";
+const PINNED_CHATS_KEY = "social_media_pinned_chats_v1";
 
 export default function ConversationsPage() {
   const [conversations, setConversations] = useState<ConversationDto[]>([]);
@@ -31,7 +32,15 @@ export default function ConversationsPage() {
       return [];
     }
   });
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(PINNED_CHATS_KEY);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [replyDraft, setReplyDraft] = useState("");
   const [vanishMode, setVanishMode] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(null);
@@ -231,9 +240,17 @@ export default function ConversationsPage() {
   };
 
   const handleTogglePin = (id: string) => {
-    setPinnedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setPinnedIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem(PINNED_CHATS_KEY, JSON.stringify(next));
+      } catch {
+        return next;
+      }
+      return next;
+    });
   };
 
   const handleReplyNote = (conversationId: string, noteText: string) => {
