@@ -3,18 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/session";
 
-async function getCurrentUserId() {
-  return (
-    (await getSessionUserId()) ||
-    process.env.NEXT_PUBLIC_TEST_USER_ID ||
-    null
-  );
-}
-
 // GET: Mengambil semua List milik user
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const userId = await getCurrentUserId();
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -58,7 +50,7 @@ export async function GET(request: NextRequest) {
 // POST: Membuat List baru
 export async function POST(request: NextRequest) {
   try {
-    const userId = await getCurrentUserId();
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -84,7 +76,7 @@ export async function POST(request: NextRequest) {
           typeof description === "string" && description.trim()
             ? description.trim()
             : null,
-        isPrivate: isPrivate ?? false,
+        isPrivate: typeof isPrivate === "boolean" ? isPrivate : false,
         ownerId: userId,
       },
       include: {

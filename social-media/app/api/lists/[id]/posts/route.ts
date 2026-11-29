@@ -12,10 +12,14 @@ export async function GET(
   { params }: Context
 ) {
   try {
-    const currentUserId =
-      (await getSessionUserId()) ||
-      process.env.NEXT_PUBLIC_TEST_USER_ID ||
-      null;
+    const currentUserId = await getSessionUserId();
+
+    if (!currentUserId) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized." },
+        { status: 401 }
+      );
+    }
 
     const { id } = await params;
     const listId = Number(id);
@@ -82,12 +86,10 @@ export async function GET(
             likes: true,
           },
         },
-        likes: currentUserId
-          ? {
-              where: { userId: currentUserId },
-              select: { id: true },
-            }
-          : false,
+        likes: {
+          where: { userId: currentUserId },
+          select: { id: true },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -96,7 +98,7 @@ export async function GET(
 
     let bookmarkedIds = new Set<string>();
 
-    if (currentUserId && posts.length > 0) {
+    if (posts.length > 0) {
       const bookmarks = await prisma.bookmark.findMany({
         where: {
           userId: currentUserId,
@@ -122,8 +124,7 @@ export async function GET(
       author: post.author,
       repliesCount: post._count.comments,
       likesCount: post._count.likes,
-      isLiked:
-        Array.isArray(post.likes) && post.likes.length > 0,
+      isLiked: post.likes.length > 0,
       isBookmarked: bookmarkedIds.has(post.id),
     }));
 

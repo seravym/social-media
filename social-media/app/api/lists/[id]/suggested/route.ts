@@ -7,20 +7,12 @@ type Context = {
   params: Promise<{ id: string }>;
 };
 
-async function getCurrentUserId() {
-  return (
-    (await getSessionUserId()) ||
-    process.env.NEXT_PUBLIC_TEST_USER_ID ||
-    null
-  );
-}
-
 export async function GET(
   request: NextRequest,
   { params }: Context
 ) {
   try {
-    const currentUserId = await getCurrentUserId();
+    const currentUserId = await getSessionUserId();
 
     if (!currentUserId) {
       return NextResponse.json(

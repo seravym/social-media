@@ -18,8 +18,6 @@ type List = {
   };
 };
 
-const TEST_USER_ID = process.env.NEXT_PUBLIC_TEST_USER_ID;
-
 export default function ListsPage() {
   const router = useRouter();
 
@@ -42,18 +40,12 @@ export default function ListsPage() {
   const [formError, setFormError] = useState("");
 
   const fetchLists = useCallback(async () => {
+    setLoading(true);
+
     try {
-      await Promise.resolve();
-
-      if (!TEST_USER_ID) {
-        throw new Error("Test User ID belum diatur di file .env.local.");
-      }
-
       const [discoverResponse, myResponse] = await Promise.all([
-        fetch(
-          `/api/lists/discover?userId=${encodeURIComponent(TEST_USER_ID)}`
-        ),
-        fetch(`/api/lists/my?userId=${encodeURIComponent(TEST_USER_ID)}`),
+        fetch("/api/lists/discover"),
+        fetch("/api/lists/my"),
       ]);
 
       const [discoverResult, myResult] = await Promise.all([
@@ -84,10 +76,10 @@ export default function ListsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchLists();
-  }, [fetchLists]);
+useEffect(() => {
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  void fetchLists();
+}, [fetchLists]);
 
   const filteredDiscoverLists = useMemo(() => {
     return discoverLists.filter((list) => {
@@ -161,11 +153,6 @@ export default function ListsPage() {
       return;
     }
 
-    if (!TEST_USER_ID) {
-      setFormError("Test User ID belum tersedia.");
-      return;
-    }
-
     setSaving(true);
     setFormError("");
 
@@ -183,7 +170,6 @@ export default function ListsPage() {
             name: trimmedName,
             description: description.trim() || null,
             isPrivate,
-            ownerId: TEST_USER_ID,
           }),
         }
       );
@@ -219,18 +205,10 @@ export default function ListsPage() {
 
     if (!confirmed) return;
 
-    if (!TEST_USER_ID) {
-      alert("Test User ID belum tersedia.");
-      return;
-    }
-
     try {
-      const response = await fetch(
-        `/api/lists/${listId}?ownerId=${encodeURIComponent(TEST_USER_ID)}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const response = await fetch(`/api/lists/${listId}`, {
+        method: "DELETE",
+      });
 
       const result = await response.json();
 

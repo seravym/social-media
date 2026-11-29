@@ -1,14 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/session";
 
 // GET: Mengambil semua List yang dibuat oleh user
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const userId =
-      (await getSessionUserId()) ||
-      process.env.NEXT_PUBLIC_TEST_USER_ID ||
-      null;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
