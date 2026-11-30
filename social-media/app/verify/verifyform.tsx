@@ -81,7 +81,7 @@ export default function VerifyForm() {
     if (seconds > 0) return;
     setError("");
     setInfo("");
-    const res = await fetch("/api/auth/resend-otp", {
+    const res = await fetch("/api/auth/resendotp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
