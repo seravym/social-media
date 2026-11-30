@@ -137,6 +137,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     }
 
     const trimmed = content.trim();
+    // Tersimpan ke PostComment dengan userId & postId agar bisa ditarik ke tab Replies profil
     const comment = await prisma.postComment.create({
       data: {
         postId: id,
