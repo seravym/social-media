@@ -39,6 +39,27 @@ export async function GET(
             },
           },
         },
+        postComments: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            postId: true,
+            content: true,
+            createdAt: true,
+            post: {
+              select: {
+                id: true,
+                content: true,
+                author: {
+                  select: {
+                    name: true,
+                    username: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -49,7 +70,12 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(user);
+    const { postComments, ...restUser } = user;
+
+    return NextResponse.json({
+      ...restUser,
+      replies: postComments,
+    });
   } catch (error: unknown) {
     console.error("GET /api/profile/[id] error:", error);
     return NextResponse.json(

@@ -13,6 +13,21 @@ type ProfilePost = {
   };
 };
 
+type ProfileReply = {
+  id: string;
+  postId: string;
+  content: string;
+  createdAt?: string;
+  post?: {
+    id: string;
+    content?: string;
+    author?: {
+      name?: string | null;
+      username?: string;
+    };
+  };
+};
+
 type MediaTransform = {
   x: number;
   y: number;
@@ -62,6 +77,7 @@ function PostActionBar({
   saved,
   onToggleLike,
   onToggleSave,
+  onOpenReply,
 }: {
   postKey: string;
   commentsCount: number | string;
@@ -71,10 +87,16 @@ function PostActionBar({
   saved: boolean;
   onToggleLike: (key: string) => void;
   onToggleSave: (key: string) => void;
+  onOpenReply: (key: string) => void;
 }) {
   return (
     <div className="post-actions">
-      <button type="button" className="post-action-btn" aria-label="Komentar">
+      <button
+        type="button"
+        onClick={() => onOpenReply(postKey)}
+        className="post-action-btn"
+        aria-label="Komentar"
+      >
         <svg
           viewBox="0 0 24 24"
           width="16"
@@ -167,10 +189,16 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const [followingCount, setFollowingCount] = useState(0);
   const [joinedYear, setJoinedYear] = useState("2026");
   const [posts, setPosts] = useState<ProfilePost[]>([]);
+  const [replies, setReplies] = useState<ProfileReply[]>([]);
   const [likedPostIds, setLikedPostIds] = useState<Record<string, boolean>>({});
   const [savedPostIds, setSavedPostIds] = useState<Record<string, boolean>>({});
   const [bookmarkNotice, setBookmarkNotice] = useState("");
   const [shareNotice, setShareNotice] = useState("");
+
+  const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [submittingReply, setSubmittingReply] = useState(false);
+  const [replyError, setReplyError] = useState("");
 
   const [newPostContent, setNewPostContent] = useState("");
   const [submittingPost, setSubmittingPost] = useState(false);
@@ -228,6 +256,11 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
         if (Array.isArray(data.posts)) {
           setPosts(data.posts);
         }
+        if (Array.isArray(data.replies)) {
+          setReplies(data.replies);
+        } else if (Array.isArray(data.postComments)) {
+          setReplies(data.postComments);
+        }
       })
       .catch(() => undefined);
 
@@ -253,6 +286,83 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       })
       .catch(() => undefined);
   }, [userId]);
+
+  const handleOpenReply = (postKey: string) => {
+    setReplyError("");
+    if (replyingPostId === postKey) {
+      setReplyingPostId(null);
+      setReplyText("");
+      return;
+    }
+    setReplyingPostId(postKey);
+    setReplyText("");
+  };
+
+  const handleSubmitReply = async (postId: string) => {
+    const trimmed = replyText.trim();
+    if (!trimmed || submittingReply) return;
+
+    setSubmittingReply(true);
+    setReplyError("");
+
+    try {
+      const res = await fetch(`/api/posts/${postId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: trimmed, postId }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        setReplyError(data?.error || "Gagal mengirim balasan");
+        return;
+      }
+
+      const created = data?.comment ?? data?.reply ?? data;
+      const targetPost = posts.find((p) => p.id === postId);
+      const fallbackId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `reply-${crypto.randomUUID()}`
+          : `reply-${postId}-${trimmed.length}`;
+
+      const mappedReply: ProfileReply = {
+        id: created?.id || fallbackId,
+        postId,
+        content: created?.content ?? trimmed,
+        createdAt: created?.createdAt || "Baru saja",
+        post: {
+          id: postId,
+          content: targetPost?.content,
+          author: {
+            name: displayName,
+            username: username.replace(/^@+/, ""),
+          },
+        },
+      };
+
+      setReplies((prev) => [mappedReply, ...prev]);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                _count: {
+                  ...p._count,
+                  comments: (p._count?.comments ?? 0) + 1,
+                },
+              }
+            : p
+        )
+      );
+
+      setReplyText("");
+      setReplyingPostId(null);
+    } catch {
+      setReplyError("Gagal terhubung ke server balasan");
+    } finally {
+      setSubmittingReply(false);
+    }
+  };
 
   const handleShareProfile = async () => {
     if (typeof window === "undefined") return;
@@ -306,8 +416,13 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
       }
 
       const created = data?.post ?? data;
+      const fallbackPostId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `post-${crypto.randomUUID()}`
+          : `post-${trimmed.length}`;
+
       const mappedPost: ProfilePost = {
-        id: created?.id || `temp-${Date.now()}`,
+        id: created?.id || fallbackPostId,
         content: created?.content ?? trimmed,
         views: created?.views ?? 0,
         _count: {
@@ -567,8 +682,6 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
   const visiblePosts =
     activeTab === "likes"
       ? posts.filter((p) => Boolean(likedPostIds[p.id]))
-      : activeTab === "replies"
-      ? []
       : posts;
 
   return (
@@ -669,9 +782,79 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
           </p>
         )}
 
-        {visiblePosts.length > 0 ? (
+        {activeTab === "replies" ? (
+          replies.length > 0 ? (
+            replies.map((reply) => {
+              const targetHandle = reply.post?.author?.username
+                ? `@${reply.post.author.username.replace(/^@+/, "")}`
+                : "";
+
+              return (
+                <section className="profile-posts" key={reply.id}>
+                  <div className="post-item">
+                    <div className="post-header-row">
+                      <div
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: "50%",
+                          overflow: "hidden",
+                          flexShrink: 0,
+                          border: "2px solid #7c3849",
+                        }}
+                      >
+                        <img
+                          src={avatarUrl}
+                          alt="Foto Profil"
+                          className="post-avatar"
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                            display: "block",
+                          }}
+                        />
+                      </div>
+                      <div className="post-author-meta">
+                        <strong className="post-display-name">
+                          {displayName}
+                        </strong>
+                        <span className="post-username">{username}</span>
+                      </div>
+                    </div>
+
+                    <div className="post-body">
+                      {reply.post?.content && (
+                        <p
+                          style={{
+                            fontSize: "12px",
+                            opacity: 0.75,
+                            marginBottom: "6px",
+                          }}
+                        >
+                          Membalas {targetHandle}: &ldquo;{reply.post.content}
+                          &rdquo;
+                        </p>
+                      )}
+                      <p>{reply.content}</p>
+                    </div>
+                  </div>
+                </section>
+              );
+            })
+          ) : (
+            <section className="profile-posts">
+              <div className="post-item">
+                <div className="post-body" style={{ marginTop: 0 }}>
+                  Belum ada balasan.
+                </div>
+              </div>
+            </section>
+          )
+        ) : visiblePosts.length > 0 ? (
           visiblePosts.map((post) => {
             const displayLikes = post._count?.likes ?? 0;
+            const isReplyingThisPost = replyingPostId === post.id;
 
             return (
               <section className="profile-posts" key={post.id}>
@@ -718,7 +901,71 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
                       saved={Boolean(savedPostIds[post.id])}
                       onToggleLike={toggleLikePost}
                       onToggleSave={toggleSavePost}
+                      onOpenReply={handleOpenReply}
                     />
+
+                    {isReplyingThisPost && (
+                      <div
+                        style={{
+                          marginTop: "10px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "8px",
+                        }}
+                      >
+                        <textarea
+                          rows={2}
+                          placeholder="Tulis balasan..."
+                          value={replyText}
+                          disabled={submittingReply}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSubmitReply(post.id);
+                            }
+                          }}
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            border: "1px solid #7c3849",
+                            fontSize: "13px",
+                          }}
+                        />
+                        {replyError && (
+                          <span style={{ color: "#e11d48", fontSize: "12px" }}>
+                            {replyError}
+                          </span>
+                        )}
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            gap: "8px",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            disabled={submittingReply}
+                            onClick={() => {
+                              setReplyingPostId(null);
+                              setReplyText("");
+                              setReplyError("");
+                            }}
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submittingReply || !replyText.trim()}
+                            onClick={() => handleSubmitReply(post.id)}
+                          >
+                            {submittingReply ? "Mengirim..." : "Balas"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </section>
@@ -730,9 +977,7 @@ export function ProfileContent({ initialId }: { initialId?: string }) {
               <div className="post-body" style={{ marginTop: 0 }}>
                 {activeTab === "posts"
                   ? "Belum ada postingan."
-                  : activeTab === "likes"
-                  ? "Belum ada postingan yang di-like."
-                  : "Belum ada balasan."}
+                  : "Belum ada postingan yang di-like."}
               </div>
             </div>
           </section>
